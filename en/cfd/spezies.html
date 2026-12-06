@@ -177,9 +177,11 @@ math[display="block"]{margin:10px 0}
 <a class="unterseite" href="ausschluss.html">Methods that exclude each other</a>
 <a class="unterseite" href="einaus.html">Input and output – meshes, cases, results</a>
 <a class="unterseite" href="fluss.html">Numerical fluxes – background</a>
+<a class="unterseite" href="hochordnung.html">High order – flux reconstruction</a>
 <a class="unterseite" href="rekonstruktion.html">Gradients and limiters – background</a>
 <a class="unterseite" href="turbomaschine.html">Turbomachinery – geometry, mesh and performance</a>
 <a class="rubrik" href="index.html#zeit">Time integration and solvers</a>
+<a class="unterseite" href="druck.html">Pressure-based solver – background</a>
 <a class="unterseite" href="duesenanfang.html">Initial field for nozzles from stream-tube theory – background</a>
 <a class="unterseite" href="zeit.html">Background</a>
 <a class="rubrik" href="index.html#raender">Boundary conditions</a>
@@ -192,6 +194,7 @@ math[display="block"]{margin:10px 0}
 <a class="rubrik" href="index.html#pruefung">How it is checked</a>
 <a class="unterseite" href="abdeckung.html">Methods and test cases – coverage overview</a>
 <a class="unterseite" href="erprobung.html">Methods compared – what was tried on which case</a>
+<a class="unterseite" href="verfahrensstudie.html">Method study</a>
 <a class="unterseite" href="vergleich.html">Comparison with other flow solvers</a>
 <a class="rubrik" href="index.html#referenzen">References</a>
 <a class="unterseite" href="referenzen.html">References</a>
@@ -358,6 +361,10 @@ math[display="block"]{margin:10px 0}
 <p>This is the non-conservative form <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">ρ</mi><mspace width="0.1667em"/><mi mathvariant="normal">D</mi><msub><mrow><mi>Y</mi></mrow><mrow><mi>k</mi></mrow></msub><mo>/</mo><mi mathvariant="normal">D</mi><mi>t</mi></mrow><annotation encoding="application/x-tex">\rho\,\mathrm{D}Y_k/\mathrm{D}t</annotation></semantics></math>. Summed over all species it gives <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>R</mi></mrow><mrow><mi mathvariant="normal">ρ</mi></mrow></msub><mo>−</mo><msub><mrow><mi>R</mi></mrow><mrow><mi mathvariant="normal">ρ</mi></mrow></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">R_\rho - R_\rho = 0</annotation></semantics></math>: the mass fractions keep summing to one however far the flow has got within the time level. Once it has converged, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>R</mi></mrow><mrow><mi mathvariant="normal">ρ</mi></mrow></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">R_\rho = 0</annotation></semantics></math> and the solution is the same as without the correction. The old time levels of the density in the residual are the sums of the old partial densities, exactly what the species themselves carried. The error is not assigned to any species – not to nitrogen as the remainder either; that would only move it into one species, which is then missing where there is much fuel. The correction sits in the implicit species step and in the residual of the full coupling; without it in the residual, the preconditioner no longer matches the Newton step.</p>
 <p>Measured on a channel with a hydrogen jet in supersonic flow and a no-slip wall, 20 time steps with a drop of two orders of magnitude per time level: without the correction the sum afterwards lay between 0.9984 and 1.0001, with it the sum is one to rounding; with six orders of magnitude both computations agree in pressure to 1e-7. In the test problem (channel with a density disturbance, two inner steps per time level) the sum was off by 0.18 without the correction.</p>
 <p>The correction keeps the sum, not the accuracy of the time level. In the same case, after 20 time steps with two orders of magnitude the temperature was locally up to 89 K off the converged computation, with three orders up to 4 K. For combustion, three orders of magnitude per time level are the minimum.</p>
+
+<h3 id="schrittlaenge">The length of the loose step per cell</h3>
+<p>The loose species step can produce a composition from which the equation of state, together with the energy of the flow, no longer yields a gas (gas constant or temperature not positive). The step is then halved until every cell is valid. Previously one common length applied to all cells; if it fell below one tenth, the composition of the whole domain stayed unchanged. Since the equation of state of a cell depends only on its own composition, the common step is now tried first and, if it fails, shortened per cell: valid cells take the full step, the others halve their own up to thirty times, after which only their composition stays unchanged. Where the common step succeeds, the solver computes as before.</p>
+<p>Found at the hydrogen jet in supersonic flow with HLLC: four to fourteen of 7752 cells made the full step invalid, with a thousandth of it they would have been valid. From step 60 on every species step was rejected; the flow converged to 5e-10, the species residual stayed at 1.6e4 and never fell again. Shortened per cell, the case converges to 1e-8 in 280 steps, fully coupled in 248.</p>
 
 <p><b>What follows.</b> The mass fractions keep summing to one even when the flow has not converged within a time level, and the diffusive fluxes sum to zero – both are ensured in the discretisation, not normalised afterwards. Operator splitting is first order in time; for steady flames that does not matter, for time-accurate ignition the time step must be small against the ignition time.</p>
 <div class="hinweis">The recalculation of the derivations (mixture-averaged diffusion from Stefan-Maxwell in the limit, correction velocity, energy and temperature of the mixture, equivalent gas, the closed-form solution of the test problem and the first-order recursion) is in <code>docs/theorie/rechnung/cfd_spezies.py</code>.</div>

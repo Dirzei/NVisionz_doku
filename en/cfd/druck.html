@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pressure-based solver – background – N-Visionz</title>
+<style>
+:root{
+  --bg:#fbfaf7; --fl:#ffffff; --tx:#1d2330; --mu:#5b6475; --li:#e4e1d8; --ak:#1f5f8b; --ak2:#e8f0f6;
+  --ok:#2e7d4f; --wa:#9a6400; --code:#f3f1ea; --mono:"JetBrains Mono","Cascadia Code",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#15181e; --fl:#1c2028; --tx:#e6e8ec; --mu:#a1a8b5; --li:#2c323d; --ak:#7fb6de; --ak2:#1e2c38;
+        --ok:#7cc79a; --wa:#e0b060; --code:#232833;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif}
+a{color:var(--ak)}
+.seite{max-width:1080px;margin:0 auto;padding:32px 20px 80px}
+header.titel{border-bottom:3px solid var(--ak);padding-bottom:18px;margin-bottom:22px}
+.modul{font:600 13px/1 var(--mono);color:var(--ak);letter-spacing:.04em}
+h1{font-size:32px;margin:8px 0 6px}
+.unter{color:var(--mu);margin:0}
+.zahlen{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:22px 0}
+.zahl{background:var(--fl);border:1px solid var(--li);border-radius:8px;padding:12px 14px}
+.zahl b{display:block;font-size:24px;color:var(--ak)}
+.zahl span{color:var(--mu);font-size:13px}
+h2{font-size:23px;margin:46px 0 6px;padding-top:10px;border-top:1px solid var(--li)}
+h2 .paket{font:500 13px var(--mono);color:var(--mu);margin-left:10px}
+.einl{color:var(--mu);max-width:880px}
+.karte{background:var(--fl);border:1px solid var(--li);border-radius:10px;padding:16px 18px;margin:14px 0;break-inside:avoid}
+.karte h3{margin:0 0 4px;font-size:17px}
+.karte h3 code{font-size:16px}
+.zweck{margin:4px 0 10px}
+.gitter{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:760px){.gitter{grid-template-columns:1fr}}
+.feld h4{margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu)}
+ul.meth{margin:0;padding-left:18px}
+ul.meth li{margin:2px 0}
+code{font-family:var(--mono);font-size:12.5px;background:var(--code);padding:1px 4px;border-radius:3px}
+pre{font-family:var(--mono);font-size:12.5px;background:var(--code);border-radius:6px;padding:10px 12px;overflow-x:auto;margin:6px 0 0;line-height:1.45}
+pre code{background:none;padding:0}
+.bsp{margin-top:12px}
+.bsp h4{margin:10px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu)}
+.bsp p{margin:2px 0}
+.einsatz{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12px;border:1px solid var(--li);border-radius:12px;padding:1px 8px;background:var(--bg)}
+.chip.frei{color:var(--wa);border-color:var(--wa)}
+.hinweis{border-left:3px solid var(--wa);padding:6px 12px;background:var(--fl);margin:12px 0;font-size:14px}
+/* TD2 2026-10-18: Belege, nur in der internen Fassung (Seitenbau -belege) */
+.beleg{border-left:3px solid var(--ak);padding:4px 10px;margin:4px 0 14px;font-size:12px;color:var(--mu);overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:10px 0}
+th,td{border:1px solid var(--li);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:var(--ak2)}
+td.x{text-align:center;color:var(--ok);font-weight:700}
+.grundsatz{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.grundsatz div{background:var(--fl);border:1px solid var(--li);border-radius:8px;padding:12px 14px}
+.grundsatz b{color:var(--ak)}
+footer{margin-top:50px;color:var(--mu);font-size:13px;border-top:1px solid var(--li);padding-top:12px}
+@media print{
+  body{background:#fff;color:#000;font-size:11pt}
+  .seite{max-width:none;padding:0}
+    .karte,.zahl,.grundsatz div{border-color:#bbb}
+  h2{break-before:page;border-top:none}
+  h2#grundsaetze{break-before:auto}
+  pre{white-space:pre-wrap}
+}
+@media print{.sprache{display:none}}
+
+/* ---- Rahmen der Website (Seitenbau, 2026-09-28) ---------------------- */
+nav.leiste{position:fixed;top:0;left:0;width:264px;height:100%;overflow-y:auto;background:var(--fl);
+  border-right:1px solid var(--li);padding:18px 0 40px;font-size:13.5px}
+nav.leiste a{display:block;color:var(--tx);text-decoration:none;padding:3px 18px}
+nav.leiste a.marke{font:700 17px/1.2 var(--mono);color:var(--ak);padding:0 18px 12px}
+/* WB12 2026-10-04: Suche ueber alle Seiten */
+nav.leiste .suche{padding:0 18px 10px}
+nav.leiste .suche input{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:4px 8px;border:1px solid var(--li);border-radius:4px;background:var(--bg);color:var(--tx)}
+nav.leiste .treffer{font-size:12px;color:var(--mu)}
+nav.leiste .treffer a{padding:4px 0;font-size:12.5px;border-bottom:1px solid var(--li)}
+nav.leiste .treffer a span{display:block;color:var(--mu);font-size:11px}
+/* WB10 2026-10-04: Gleichungsnummern */
+span.gleichung{display:flex;align-items:center;gap:12px}
+span.glformel{flex:1 1 auto;min-width:0}
+span.glnr{flex:none;color:var(--mu)}
+a.glverweis{white-space:nowrap}
+/* WB11 2026-10-04: Rechendemos (Skript nur im Netz, sonst GIF) */
+div.demo{margin:0 auto;max-width:480px}
+div.demo img{display:block;max-width:100%;height:auto}
+label.regler{display:block;margin-top:6px;font-size:13px;color:var(--mu)}
+label.regler input{vertical-align:middle;width:260px;max-width:60%}
+nav.leiste .gruppe{margin:14px 18px 3px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--mu)}
+nav.leiste a.eintrag.aktiv{color:var(--ak);font-weight:600;background:var(--ak2)}
+nav.leiste .rubriken{border-left:2px solid var(--ak2);margin:2px 0 6px 26px}
+nav.leiste a.rubrik{padding:2px 10px;color:var(--mu)}
+nav.leiste a.rubrik.jetzt{color:var(--ak);font-weight:600}
+nav.leiste a.unterseite{padding:2px 10px 2px 22px;font-size:12.5px;color:var(--mu)}
+nav.leiste a.unterseite.aktiv{color:var(--ak);font-weight:600}
+main.haupt{margin-left:264px}
+body.hilfe main.haupt{margin-left:0} /* WB20 2026-10-04: Hilfe ohne Leiste, die Doku-App hat den Baum */
+.pfad{display:flex;justify-content:space-between;align-items:center;max-width:1080px;margin:0 auto;padding:14px 20px 0;font-size:13px;color:var(--mu)}
+.pfad a{color:var(--ak);text-decoration:none}
+a.sprachwahl{border:1px solid var(--ak);border-radius:12px;padding:1px 10px}
+main.haupt .seite{padding-top:14px}
+@media (max-width:900px){
+  nav.leiste{position:static;width:auto;height:auto;border-right:none;border-bottom:1px solid var(--li);padding:12px 0}
+  nav.leiste .gruppe, nav.leiste a.eintrag:not(.aktiv){display:none}
+  main.haupt{margin-left:0}
+}
+@media (max-width:600px){
+  h1{font-size:24px;hyphens:auto;overflow-wrap:break-word}
+  h2{font-size:20px}
+  table{display:block;overflow-x:auto}
+  .gitter{grid-template-columns:1fr}
+}
+@media print{nav.leiste,.pfad{display:none} main.haupt{margin-left:0}}
+
+/* ---- Vertiefungsseiten ------------------------------------------------- */
+a.vertiefung{display:inline-block;margin-top:10px;font-size:13px;color:var(--ak);text-decoration:none;border:1px solid var(--ak);border-radius:14px;padding:2px 12px}
+.theorie p,.theorie li{max-width:860px}
+pre.pseudo{background:var(--fl);border:1px solid var(--li);font-size:13px}
+pre.pseudo b{color:var(--ak)}
+pre.pseudo i{color:var(--mu)}
+figure{margin:16px 0;background:var(--fl);border:1px solid var(--li);border-radius:8px;padding:12px 14px}
+figcaption{font-size:13px;color:var(--mu);margin-top:6px}
+/* Bilder (2026-09-29): Schemata und erzeugte Bilder haben helle Farben; im dunklen Modus liegen sie auf Papier */
+figure img,figure>svg{max-width:100%;height:auto;display:block;margin:0 auto}
+figure video{max-width:100%;height:auto;display:block;margin:0 auto}
+@media (prefers-color-scheme: dark){figure img,figure>svg{background:#f7f6f2;border-radius:6px;padding:6px}}
+figure.kopfbild{float:right;width:360px;max-width:42%;margin:4px 0 14px 24px}
+@media (max-width:760px){figure.kopfbild{float:none;width:auto;max-width:100%;margin:14px 0}}
+h2{clear:both}
+.quelle{font-size:12.5px;color:var(--mu)}
+.ampel{font-size:13px}
+.deckung{white-space:nowrap}
+.abgleiche{font-size:13px;margin:8px 0 0;line-height:1.7}
+.ampel.gruen{color:var(--ok)} .ampel.gelb{color:var(--wa)} .ampel.rot{color:#c0392b}
+math[display="block"]{margin:10px 0}
+
+</style>
+</head>
+<body>
+<nav class="leiste">
+<a class="marke" href="../index.html">N-Visionz</a>
+<div class="suche"><input type="search" placeholder="Search …" aria-label="Search" data-index="../../suche_en.js" data-wurzel="../../" data-leer="Nothing found."><div class="treffer"></div></div>
+<div class="gruppe">Application framework</div>
+<a class="eintrag" href="../api/index.html">framework-api</a>
+<a class="eintrag" href="../core/index.html">framework-core</a>
+<a class="eintrag" href="../swing/index.html">framework-swing</a>
+<a class="eintrag" href="../viewer/index.html">framework-viewer</a>
+<div class="gruppe">Data and files</div>
+<a class="eintrag" href="../data/index.html">framework-data</a>
+<a class="eintrag" href="../compress/index.html">framework-compress</a>
+<a class="eintrag" href="../fileformats/index.html">framework-fileformats</a>
+<a class="eintrag" href="../pdf/index.html">framework-pdf</a>
+<a class="eintrag" href="../ocr/index.html">framework-ocr</a>
+<a class="eintrag" href="../reporttable/index.html">framework-reporttable</a>
+<div class="gruppe">Visualisation</div>
+<a class="eintrag" href="../chart/index.html">framework-chart</a>
+<a class="eintrag" href="../chart3d/index.html">framework-chart3d</a>
+<a class="eintrag" href="../diagramm/index.html">framework-diagramm</a>
+<a class="eintrag" href="../flowsheet/index.html">framework-flowsheet</a>
+<a class="eintrag" href="../image/index.html">framework-image</a>
+<div class="gruppe">Computation and modelling</div>
+<a class="eintrag" href="../math/index.html">framework-math</a>
+<a class="eintrag" href="../stats/index.html">framework-stats</a>
+<a class="eintrag" href="../thermo/index.html">framework-thermo</a>
+<a class="eintrag" href="../turbo/index.html">framework-turbo</a>
+<a class="eintrag" href="../struktur/index.html">framework-struktur</a>
+<a class="eintrag" href="../regelung/index.html">framework-regelung</a>
+<a class="eintrag aktiv" href="index.html">framework-cfd</a>
+<div class="rubriken">
+<a class="rubrik" href="index.html#netz">Grid and geometry</a>
+<a class="unterseite" href="cad.html">Meshing CAD faces – background</a>
+<a class="unterseite" href="netz.html">Background</a>
+<a class="unterseite" href="tetraeder.html">Tetrahedral grid for arbitrary bodies – background</a>
+<a class="rubrik" href="index.html#verfahren">Spatial discretisation</a>
+<a class="unterseite" href="ausschluss.html">Methods that exclude each other</a>
+<a class="unterseite" href="einaus.html">Input and output – meshes, cases, results</a>
+<a class="unterseite" href="fluss.html">Numerical fluxes – background</a>
+<a class="unterseite" href="hochordnung.html">High order – flux reconstruction</a>
+<a class="unterseite" href="rekonstruktion.html">Gradients and limiters – background</a>
+<a class="unterseite" href="turbomaschine.html">Turbomachinery – geometry, mesh and performance</a>
+<a class="rubrik" href="index.html#zeit">Time integration and solvers</a>
+<a class="unterseite aktiv" href="druck.html">Pressure-based solver – background</a>
+<a class="unterseite" href="duesenanfang.html">Initial field for nozzles from stream-tube theory – background</a>
+<a class="unterseite" href="zeit.html">Background</a>
+<a class="rubrik" href="index.html#raender">Boundary conditions</a>
+<a class="unterseite" href="raender.html">Background</a>
+<a class="rubrik" href="index.html#physik">Physical models</a>
+<a class="unterseite" href="spezies.html">Species, mixtures and chemistry – background</a>
+<a class="unterseite" href="turbulenz.html">Turbulence models – background</a>
+<a class="unterseite" href="viskos.html">Viscous flow – background</a>
+<a class="rubrik" href="index.html#turbomaschine">Turbomachinery</a>
+<a class="rubrik" href="index.html#pruefung">How it is checked</a>
+<a class="unterseite" href="abdeckung.html">Methods and test cases – coverage overview</a>
+<a class="unterseite" href="erprobung.html">Methods compared – what was tried on which case</a>
+<a class="unterseite" href="verfahrensstudie.html">Method study</a>
+<a class="unterseite" href="vergleich.html">Comparison with other flow solvers</a>
+<a class="rubrik" href="index.html#referenzen">References</a>
+<a class="unterseite" href="referenzen.html">References</a>
+</div>
+<a class="eintrag" href="../cfd-validierung/index.html">cfd-validierung</a>
+<a class="eintrag" href="../eqnparser/index.html">commandline-eqnparser</a>
+<a class="eintrag" href="../gpu/index.html">framework-opencl/vulkan</a>
+<div class="gruppe">Learning and search</div>
+<a class="eintrag" href="../autograd/index.html">framework-autograd</a>
+<a class="eintrag" href="../neural/index.html">framework-neural</a>
+<a class="eintrag" href="../evolve/index.html">framework-evolve</a>
+<div class="gruppe">Sound, image, video</div>
+<a class="eintrag" href="../audio/index.html">framework-audio</a>
+<a class="eintrag" href="../audiocodec/index.html">framework-audiocodec</a>
+<a class="eintrag" href="../audiometrik/index.html">framework-audiometrik</a>
+<a class="eintrag" href="../voice/index.html">framework-voice</a>
+<a class="eintrag" href="../media/index.html">framework-media</a>
+<a class="eintrag" href="../video/index.html">framework-video</a>
+<a class="eintrag" href="../restore/index.html">framework-restore</a>
+<a class="eintrag" href="../echtheit/index.html">framework-echtheit</a>
+<a class="eintrag" href="../vision/index.html">framework-vision</a>
+<a class="eintrag" href="../tonmessung/index.html">framework-tonmessung</a>
+<a class="eintrag" href="../imaging/index.html">framework-imaging</a>
+<a class="eintrag" href="../lupe/index.html">framework-lupe</a>
+<a class="eintrag" href="../kamera/index.html">framework-kamera-desktop</a>
+<div class="gruppe">Further</div>
+<a class="eintrag" href="../chiffre/index.html">framework-chiffre</a>
+<a class="eintrag" href="../usb/index.html">framework-usb</a>
+<div class="gruppe">Applications</div>
+<a class="eintrag" href="../app-acft/index.html">app-acft</a>
+<a class="eintrag" href="../app-audio/index.html">app-audio</a>
+<a class="eintrag" href="../app-cfd/index.html">app-cfd</a>
+<a class="eintrag" href="../app-charts/index.html">app-charts</a>
+<a class="eintrag" href="../app-chiffre/index.html">app-chiffre</a>
+<a class="eintrag" href="../app-digitizer/index.html">app-digitizer</a>
+<a class="eintrag" href="../app-doku/index.html">app-doku</a>
+<a class="eintrag" href="../app-prelimdesign/index.html">app-prelimdesign</a>
+<a class="eintrag" href="../app-eqnparser/index.html">app-eqnparser</a>
+<a class="eintrag" href="../app-fileanalysis/index.html">app-fileanalysis</a>
+<a class="eintrag" href="../app-forensik/index.html">app-forensik</a>
+<a class="eintrag" href="../app-hdf5reader/index.html">app-hdf5reader</a>
+<a class="eintrag" href="../app-hello/index.html">app-hello</a>
+<a class="eintrag" href="../app-deutschlearn/index.html">school-deutschlearn</a>
+<a class="eintrag" href="../app-langlearn/index.html">school-langlearn</a>
+<a class="eintrag" href="../app-learn/index.html">app-learn</a>
+<a class="eintrag" href="../app-lupe/index.html">app-lupe</a>
+<a class="eintrag" href="../app-machieve/index.html">app-machieve</a>
+<a class="eintrag" href="../app-maps/index.html">app-maps</a>
+<a class="eintrag" href="../app-mathlearn/index.html">school-mathlearn</a>
+<a class="eintrag" href="../app-matrix/index.html">app-matrix</a>
+<a class="eintrag" href="../app-neural/index.html">app-neural</a>
+<a class="eintrag" href="../app-pdfdigitizer/index.html">app-pdfdigitizer</a>
+<a class="eintrag" href="../app-relief/index.html">app-relief</a>
+<a class="eintrag" href="../app-report/index.html">app-report</a>
+<a class="eintrag" href="../app-school/index.html">app-school</a>
+<a class="eintrag" href="../app-settings/index.html">app-settings</a>
+<a class="eintrag" href="../app-stats/index.html">app-stats</a>
+<a class="eintrag" href="../app-thermo/index.html">app-thermo</a>
+<div class="gruppe">Command line and launchers</div>
+<a class="eintrag" href="../cmd-audiocodec/index.html">commandline-audiocodec</a>
+<a class="eintrag" href="../cmd-audiometrik/index.html">commandline-audiometrik</a>
+<a class="eintrag" href="../cmd-cfd/index.html">commandline-cfd</a>
+<a class="eintrag" href="../cmd-chiffre/index.html">commandline-chiffre</a>
+<a class="eintrag" href="../cmd-lupe/index.html">commandline-lupe</a>
+<a class="eintrag" href="../cmd-ocr/index.html">commandline-ocr</a>
+<a class="eintrag" href="../cmd-vision/index.html">commandline-vision</a>
+<a class="eintrag" href="../starter/index.html">launcher</a>
+<div class="gruppe">Testing</div>
+<a class="eintrag" href="../pruefstand/index.html">pruefstand</a>
+</nav>
+<main class="haupt">
+<div class="pfad"><span><a href="../index.html">Overview</a> › <a href="index.html">framework-cfd</a> › Pressure-based solver – background</span><a class="sprachwahl" href="../../de/cfd/druck.html">Deutsch</a></div>
+<div class="seite theorie">
+
+<header class="titel">
+  <div class="modul">envisionz-framework-cfd · envisionz.cfd.druck</div>
+  <h1>Pressure-based solver – background</h1>
+  <p class="unter">The computation behind <code>DruckLoeser</code>: incompressible flow with fixed density, pressure correction after SIMPLE and SIMPLEC, face fluxes after Rhie and Chow, eddy viscosity as additional viscosity – checked against Kovasznay's exact solution and against Poiseuille channel flow.</p>
+</header>
+
+<h2 id="worum">What it is about</h2>
+<p>The density-based solver of the module computes the conservation equations with density, momentum and energy as unknowns. At low Mach number this becomes stiff: the speed of sound is much larger than the flow speed, and pressure follows density only in tiny changes. The pressure-based solver fixes the density and makes the pressure itself the unknown that keeps the velocity divergence-free:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>∇</mi><mo>⋅</mo><mi mathvariant="normal">u</mi><mo>=</mo><mn>0</mn><mo>,</mo><mspace width="2em"/><mi mathvariant="normal">ρ</mi><mspace width="0.1667em"/><mi>∇</mi><mo>⋅</mo><mo stretchy="false">(</mo><mi mathvariant="normal">u</mi><mi mathvariant="normal">u</mi><mo stretchy="false">)</mo><mo>=</mo><mo form="prefix" lspace="0" rspace="0">−</mo><mi>∇</mi><mi>p</mi><mo>+</mo><mi>∇</mi><mo>⋅</mo><mrow><mo fence="true" stretchy="true">[</mo><msub><mrow><mi mathvariant="normal">μ</mi></mrow><mrow><mi>eff</mi><mo>⁡</mo></mrow></msub><mrow><mo fence="true" stretchy="true">(</mo><mi>∇</mi><mi mathvariant="normal">u</mi><mo>+</mo><mo stretchy="false">(</mo><mi>∇</mi><mi mathvariant="normal">u</mi><msup><mrow><mo stretchy="false">)</mo></mrow><mrow><mi>T</mi></mrow></msup><mo fence="true" stretchy="true">)</mo></mrow><mo fence="true" stretchy="true">]</mo></mrow><mo>,</mo><mspace width="2em"/><msub><mrow><mi mathvariant="normal">μ</mi></mrow><mrow><mi>eff</mi><mo>⁡</mo></mrow></msub><mo>=</mo><mi mathvariant="normal">μ</mi><mo>+</mo><msub><mrow><mi mathvariant="normal">μ</mi></mrow><mrow><mi>t</mi></mrow></msub><mo>.</mo></mrow><annotation encoding="application/x-tex">\nabla \cdot \mathbf{u} = 0, \qquad \rho \, \nabla \cdot (\mathbf{u} \mathbf{u}) = -\nabla p + \nabla \cdot \left[ \mu_{\mathrm{eff}} \left( \nabla \mathbf{u} + (\nabla \mathbf{u})^{T} \right) \right], \qquad \mu_{\mathrm{eff}} = \mu + \mu_t .</annotation></semantics></math></p>
+<p>It computes steady flow on the same unstructured meshes as the density-based solver, with values at the cell centres.</p>
+
+<figure>
+<svg viewBox="0 0 640 230" width="640" height="230" role="img" aria-label="Sequence of an outer step">
+  <defs><marker id="pfeil-druck" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6475"/></marker></defs>
+  <g font-family="sans-serif" font-size="13" fill="#1f5f8b">
+    <rect x="10" y="20" width="140" height="56" rx="6" fill="#e8f0f6" stroke="#1f5f8b"/>
+    <text x="80" y="44" text-anchor="middle">Solve momentum</text><text x="80" y="62" text-anchor="middle" font-size="11" fill="#5b6475">p fixed, α_u</text>
+    <rect x="170" y="20" width="140" height="56" rx="6" fill="#e8f0f6" stroke="#1f5f8b"/>
+    <text x="240" y="44" text-anchor="middle">Face fluxes</text><text x="240" y="62" text-anchor="middle" font-size="11" fill="#5b6475">Rhie and Chow</text>
+    <rect x="330" y="20" width="140" height="56" rx="6" fill="#e8f0f6" stroke="#1f5f8b"/>
+    <text x="400" y="44" text-anchor="middle">Pressure correction</text><text x="400" y="62" text-anchor="middle" font-size="11" fill="#5b6475">∇·(d ∇p′) = ∇·u*</text>
+    <rect x="490" y="20" width="140" height="56" rx="6" fill="#e8f0f6" stroke="#1f5f8b"/>
+    <text x="560" y="44" text-anchor="middle">Correct</text><text x="560" y="62" text-anchor="middle" font-size="11" fill="#5b6475">u, flux, p (α_p)</text>
+  </g>
+  <g stroke="#5b6475" stroke-width="1.5" fill="none" marker-end="url(#pfeil-druck)">
+    <line x1="150" y1="48" x2="168" y2="48"/><line x1="310" y1="48" x2="328" y2="48"/><line x1="470" y1="48" x2="488" y2="48"/>
+    <path d="M560,76 L560,130 L80,130 L80,78"/>
+  </g>
+  <text x="320" y="150" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#9a6400">next outer step, until mass and momentum have fallen by the requested orders of magnitude</text>
+  <g font-family="sans-serif" font-size="11" fill="#5b6475">
+    <text x="20" y="190">SIMPLE: d = V / a_P, pressure with α_p = 0.3</text>
+    <text x="20" y="210">SIMPLEC: d = V / (a_P − Σ a_N), pressure without under-relaxation</text>
+  </g>
+</svg>
+<figcaption>One outer step of the pressure-based solver. Momentum is solved with the pressure of the previous step; the pressure correction brings the net flux through every cell to zero.</figcaption>
+</figure>
+
+<h2 id="kopplung">Pressure correction after SIMPLE and SIMPLEC</h2>
+<p>The discrete momentum equations of a cell with diagonal <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>a</mi></mrow><mrow><mi>P</mi></mrow></msub></mrow><annotation encoding="application/x-tex">a_P</annotation></semantics></math>, neighbours <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>a</mi></mrow><mrow><mi>N</mi></mrow></msub></mrow><annotation encoding="application/x-tex">a_N</annotation></semantics></math> and volume <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>V</mi></mrow><annotation encoding="application/x-tex">V</annotation></semantics></math> read</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mrow><mi>a</mi></mrow><mrow><mi>P</mi></mrow></msub><msub><mrow><mi mathvariant="normal">u</mi></mrow><mrow><mi>P</mi></mrow></msub><mo>=</mo><munder><mo largeop="true" movablelimits="true">∑</mo><mrow><mi>N</mi></mrow></munder><msub><mrow><mi>a</mi></mrow><mrow><mi>N</mi></mrow></msub><msub><mrow><mi mathvariant="normal">u</mi></mrow><mrow><mi>N</mi></mrow></msub><mo>+</mo><msub><mrow><mi mathvariant="normal">b</mi></mrow><mrow><mi>P</mi></mrow></msub><mo>−</mo><mi>V</mi><mi>∇</mi><msub><mrow><mi>p</mi></mrow><mrow><mi>P</mi></mrow></msub><mo>.</mo></mrow><annotation encoding="application/x-tex">a_P \mathbf{u}_P = \sum_N a_N \mathbf{u}_N + \mathbf{b}_P - V \nabla p_P .</annotation></semantics></math></p>
+<p>Solved with the pressure of the previous step they give a <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mi mathvariant="normal">u</mi></mrow><mrow><mo form="prefix" lspace="0" rspace="0">*</mo></mrow></msup></mrow><annotation encoding="application/x-tex">\mathbf{u}^*</annotation></semantics></math> that does not satisfy continuity. The correction <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">u</mi><mo>'</mo><mo>=</mo><mo form="prefix" lspace="0" rspace="0">−</mo><mi>d</mi><mspace width="0.1667em"/><mi>∇</mi><mi>p</mi><mo>'</mo></mrow><annotation encoding="application/x-tex">\mathbf{u}' = -d\, \nabla p'</annotation></semantics></math> neglects the neighbours' corrections (SIMPLE, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>=</mo><mi>V</mi><mo>/</mo><msub><mrow><mi>a</mi></mrow><mrow><mi>P</mi></mrow></msub></mrow><annotation encoding="application/x-tex">d = V/a_P</annotation></semantics></math>) or assumes they equal the cell's own (SIMPLEC, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>=</mo><mi>V</mi><mo>/</mo><mo stretchy="false">(</mo><msub><mrow><mi>a</mi></mrow><mrow><mi>P</mi></mrow></msub><mo>−</mo><munder><mo largeop="true" movablelimits="true">∑</mo><mrow><mi>N</mi></mrow></munder><msub><mrow><mi>a</mi></mrow><mrow><mi>N</mi></mrow></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">d = V/(a_P - \sum_N a_N)</annotation></semantics></math>). Continuity of the corrected fluxes gives a Poisson equation for <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>'</mo></mrow><annotation encoding="application/x-tex">p'</annotation></semantics></math>:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><munder><mo largeop="true" movablelimits="true">∑</mo><mrow><mi>f</mi></mrow></munder><mi mathvariant="normal">ρ</mi><mspace width="0.1667em"/><msub><mrow><mi>d</mi></mrow><mrow><mi>f</mi></mrow></msub><mspace width="0.1667em"/><mfrac><mrow><mi>p</mi><msub><mrow><mo>'</mo></mrow><mrow><mi>N</mi></mrow></msub><mo>−</mo><mi>p</mi><msub><mrow><mo>'</mo></mrow><mrow><mi>P</mi></mrow></msub></mrow><mrow><mo>|</mo><msub><mrow><mi mathvariant="normal">d</mi></mrow><mrow><mi>P</mi><mi>N</mi></mrow></msub><mo>|</mo></mrow></mfrac><mo>|</mo><msub><mrow><mi>S</mi></mrow><mrow><mi>f</mi></mrow></msub><mo>|</mo><mo>=</mo><munder><mo largeop="true" movablelimits="true">∑</mo><mrow><mi>f</mi></mrow></munder><msubsup><mrow><mover accent="true"><mrow><mi>m</mi></mrow><mo stretchy="true">˙</mo></mover></mrow><mrow><mi>f</mi></mrow><mrow><mo form="prefix" lspace="0" rspace="0">*</mo></mrow></msubsup><mo>.</mo></mrow><annotation encoding="application/x-tex">\sum_f \rho\, d_f \, \frac{p'_N - p'_P}{|\mathbf{d}_{PN}|} |S_f| = \sum_f \dot m_f^{*} .</annotation></semantics></math></p>
+<p>Because SIMPLE drops the neighbours, its correction is too large; pressure is therefore under-relaxed with <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">α</mi></mrow><mrow><mi>p</mi></mrow></msub><mo>=</mo><mn>0.3</mn></mrow><annotation encoding="application/x-tex">\alpha_p = 0.3</annotation></semantics></math>. SIMPLEC does not need this (<math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">α</mi></mrow><mrow><mi>p</mi></mrow></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\alpha_p = 1</annotation></semantics></math>). Velocity is under-relaxed with <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">α</mi></mrow><mrow><mi>u</mi></mrow></msub><mo>=</mo><mn>0.7</mn></mrow><annotation encoding="application/x-tex">\alpha_u = 0.7</annotation></semantics></math> by dividing the diagonal by <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">α</mi></mrow><mrow><mi>u</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\alpha_u</annotation></semantics></math> and moving <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><msub><mrow><mi mathvariant="normal">α</mi></mrow><mrow><mi>u</mi></mrow></msub><mo stretchy="false">)</mo><msub><mrow><mi>a</mi></mrow><mrow><mi>P</mi></mrow></msub><mo>/</mo><msub><mrow><mi mathvariant="normal">α</mi></mrow><mrow><mi>u</mi></mrow></msub><mspace width="0.1667em"/><msup><mrow><mi mathvariant="normal">u</mi></mrow><mrow><mi>old</mi><mo>⁡</mo></mrow></msup></mrow><annotation encoding="application/x-tex">(1-\alpha_u) a_P/\alpha_u\, \mathbf{u}^{\mathrm{old}}</annotation></semantics></math> to the right-hand side.</p>
+<p>Both methods reach the same solution and differ only in the path (Kovasznay 32 × 16: SIMPLEC 153, SIMPLE 166 outer steps, errors equal within 1 %). Without under-relaxation SIMPLE diverges; the solver then stops with the message "Residuum … nicht endlich" instead of continuing with infinite values.</p>
+
+<h2 id="rhiechow">Face fluxes after Rhie and Chow</h2>
+<p>With pressure and velocity at the same cell centres, the central pressure gradient does not see a checkerboard: <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>p</mi></mrow><mrow><mi>P</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>−</mo><msub><mrow><mi>p</mi></mrow><mrow><mi>P</mi><mo>−</mo><mn>1</mn></mrow></msub></mrow><annotation encoding="application/x-tex">p_{P+1} - p_{P-1}</annotation></semantics></math> skips the cell. The face flux is therefore not formed from the mean velocity alone but damped with the compact pressure gradient across the face:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mrow><mover accent="true"><mrow><mi>m</mi></mrow><mo stretchy="true">˙</mo></mover></mrow><mrow><mi>f</mi></mrow></msub><mo>=</mo><mi mathvariant="normal">ρ</mi><mrow><mo fence="true" stretchy="true">[</mo><msub><mrow><mrow style="border-top:0.065em solid currentColor;padding-top:0.08em"><mi mathvariant="normal">u</mi></mrow></mrow><mrow><mi>f</mi></mrow></msub><mo>⋅</mo><msub><mrow><mi mathvariant="normal">S</mi></mrow><mrow><mi>f</mi></mrow></msub><mo>−</mo><msub><mrow><mrow style="border-top:0.065em solid currentColor;padding-top:0.08em"><mi>d</mi></mrow></mrow><mrow><mi>f</mi></mrow></msub><mrow><mo fence="true" stretchy="true">(</mo><mo stretchy="false">(</mo><msub><mrow><mi>p</mi></mrow><mrow><mi>N</mi></mrow></msub><mo>−</mo><msub><mrow><mi>p</mi></mrow><mrow><mi>P</mi></mrow></msub><mo stretchy="false">)</mo><mfrac><mrow><mo>|</mo><msub><mrow><mi>S</mi></mrow><mrow><mi>f</mi></mrow></msub><mo>|</mo></mrow><mrow><mo>|</mo><msub><mrow><mi mathvariant="normal">d</mi></mrow><mrow><mi>P</mi><mi>N</mi></mrow></msub><mo>|</mo></mrow></mfrac><mo>+</mo><msub><mrow><mrow style="border-top:0.065em solid currentColor;padding-top:0.08em"><mi>∇</mi><mi>p</mi></mrow></mrow><mrow><mi>f</mi></mrow></msub><mo>⋅</mo><msub><mrow><mi mathvariant="normal">k</mi></mrow><mrow><mi>f</mi></mrow></msub><mo>−</mo><msub><mrow><mrow style="border-top:0.065em solid currentColor;padding-top:0.08em"><mi>∇</mi><mi>p</mi></mrow></mrow><mrow><mi>f</mi></mrow></msub><mo>⋅</mo><msub><mrow><mi mathvariant="normal">S</mi></mrow><mrow><mi>f</mi></mrow></msub><mo fence="true" stretchy="true">)</mo></mrow><mo fence="true" stretchy="true">]</mo></mrow><mo>,</mo></mrow><annotation encoding="application/x-tex">\dot m_f = \rho \left[ \overline{\mathbf{u}}_f \cdot \mathbf{S}_f - \overline{d}_f \left( (p_N - p_P) \frac{|S_f|}{|\mathbf{d}_{PN}|} + \overline{\nabla p}_f \cdot \mathbf{k}_f - \overline{\nabla p}_f \cdot \mathbf{S}_f \right) \right],</annotation></semantics></math></p>
+<p>with the part <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">k</mi></mrow><mrow><mi>f</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\mathbf{k}_f</annotation></semantics></math> of the face vector that does not point along the line between the cell centres (non-orthogonal correction). For a uniform pressure gradient the bracket vanishes; a checkerboard, by contrast, produces a flux that the pressure correction removes.</p>
+<p>Without the bracket the errors against the exact solution stay almost the same, but no case converges any more: mass stays at <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-6}</annotation></semantics></math> of the reference over 3000 steps, because the correction cannot reach the checkerboard.</p>
+
+<h2 id="diskretisierung">Momentum and eddy viscosity</h2>
+<p>Upwind convection with deferred second-order correction (the gradient of the upstream cell to the face centre, as a source on the right-hand side); diffusion along the line between cell centres with non-orthogonal correction; gradients from weighted least squares. Linear systems with BiCGStab and ILU(0), until the residual has fallen by the factor <code>linearToleranz</code> (0.05) relative to the <i>initial residual</i> – relative to the right-hand side alone, momentum in the Kovasznay case only reached <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6</mn><mo>⋅</mo><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">6 \cdot 10^{-2}</annotation></semantics></math> of the reference.</p>
+<p>With an eddy viscosity <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">μ</mi></mrow><mrow><mi>t</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\mu_t</annotation></semantics></math> per cell (<code>wirbelzaehigkeit(…)</code>, meant for coupling to a turbulence model) the transposed term <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mo>⋅</mo><mo stretchy="false">[</mo><msub><mrow><mi mathvariant="normal">μ</mi></mrow><mrow><mi>eff</mi><mo>⁡</mo></mrow></msub><mo stretchy="false">(</mo><mi>∇</mi><mi mathvariant="normal">u</mi><msup><mrow><mo stretchy="false">)</mo></mrow><mrow><mi>T</mi></mrow></msup><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">\nabla \cdot [\mu_{\mathrm{eff}} (\nabla \mathbf{u})^T]</annotation></semantics></math> is added. For constant viscosity it is <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">μ</mi><mspace width="0.1667em"/><mi>∇</mi><mo stretchy="false">(</mo><mi>∇</mi><mo>⋅</mo><mi mathvariant="normal">u</mi><mo stretchy="false">)</mo><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\mu\, \nabla(\nabla \cdot \mathbf{u}) = 0</annotation></semantics></math>; summed over a cell, however, its face contributions cancel only if the boundary faces are counted too.</p>
+<p>This is checked with a fixed <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">μ</mi></mrow><mrow><mi>t</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\mu_t</annotation></semantics></math>: <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">μ</mi><mo>=</mo><mn>0.01</mn></mrow><annotation encoding="application/x-tex">\mu = 0.01</annotation></semantics></math> with <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">μ</mi></mrow><mrow><mi>t</mi></mrow></msub><mo>=</mo><mn>0.015</mn></mrow><annotation encoding="application/x-tex">\mu_t = 0.015</annotation></semantics></math> must give the same solution as <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">μ</mi><mo>=</mo><mn>0.025</mn></mrow><annotation encoding="application/x-tex">\mu = 0.025</annotation></semantics></math>. With the term on interior faces only, the two differed by 4.3 %; with the boundary faces the difference falls with the mesh (<math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.3</mn><mo>⋅</mo><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>3</mn></mrow></msup></mrow><annotation encoding="application/x-tex">1.3 \cdot 10^{-3}</annotation></semantics></math> on 32 × 16, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>5.2</mn><mo>⋅</mo><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>4</mn></mrow></msup></mrow><annotation encoding="application/x-tex">5.2 \cdot 10^{-4}</annotation></semantics></math> on 64 × 32). It does not vanish completely because the gradients in the boundary cells are only first order.</p>
+
+<h2 id="pruefung">Checked against Kovasznay and Poiseuille</h2>
+<p>Kovasznay's solution is an exact steady solution of the Navier-Stokes equations behind a grid:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>u</mi><mo>=</mo><mn>1</mn><mo>−</mo><msup><mrow><mi>e</mi></mrow><mrow><mi mathvariant="normal">λ</mi><mi>x</mi></mrow></msup><mspace width="0.1667em"/><mi>cos</mi><mo>⁡</mo><mspace width="0.1667em"/><mn>2</mn><mi mathvariant="normal">π</mi><mi>y</mi><mo>,</mo><mspace width="1em"/><mi>v</mi><mo>=</mo><mfrac><mrow><mi mathvariant="normal">λ</mi></mrow><mrow><mn>2</mn><mi mathvariant="normal">π</mi></mrow></mfrac><msup><mrow><mi>e</mi></mrow><mrow><mi mathvariant="normal">λ</mi><mi>x</mi></mrow></msup><mspace width="0.1667em"/><mi>sin</mi><mo>⁡</mo><mspace width="0.1667em"/><mn>2</mn><mi mathvariant="normal">π</mi><mi>y</mi><mo>,</mo><mspace width="1em"/><mi>p</mi><mo>=</mo><mstyle displaystyle="false"><mfrac><mrow><mn>1</mn></mrow><mrow><mn>2</mn></mrow></mfrac></mstyle><mrow><mo fence="true" stretchy="true">(</mo><mn>1</mn><mo>−</mo><msup><mrow><mi>e</mi></mrow><mrow><mn>2</mn><mi mathvariant="normal">λ</mi><mi>x</mi></mrow></msup><mo fence="true" stretchy="true">)</mo></mrow><mo>,</mo><mspace width="1em"/><mi mathvariant="normal">λ</mi><mo>=</mo><mfrac><mrow><mi>R</mi><mi>e</mi></mrow><mrow><mn>2</mn></mrow></mfrac><mo>−</mo><msqrt><mfrac><mrow><mi>R</mi><msup><mrow><mi>e</mi></mrow><mrow><mn>2</mn></mrow></msup></mrow><mrow><mn>4</mn></mrow></mfrac><mo>+</mo><mn>4</mn><msup><mrow><mi mathvariant="normal">π</mi></mrow><mrow><mn>2</mn></mrow></msup></msqrt><mo>.</mo></mrow><annotation encoding="application/x-tex">u = 1 - e^{\lambda x} \cos 2\pi y, \quad v = \frac{\lambda}{2\pi} e^{\lambda x} \sin 2\pi y, \quad p = \tfrac12 \left(1 - e^{2 \lambda x}\right), \quad \lambda = \frac{Re}{2} - \sqrt{\frac{Re^2}{4} + 4\pi^2} .</annotation></semantics></math></p>
+<p>Computed at <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>R</mi><mi>e</mi><mo>=</mo><mn>40</mn></mrow><annotation encoding="application/x-tex">Re = 40</annotation></semantics></math> on <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mo form="prefix" lspace="0" rspace="0">−</mo><mn>0.5</mn><mo>,</mo><mspace width="0.1667em"/><mn>1.5</mn><mo stretchy="false">]</mo><mo>×</mo><mo stretchy="false">[</mo><mo form="prefix" lspace="0" rspace="0">−</mo><mn>0.5</mn><mo>,</mo><mspace width="0.1667em"/><mn>0.5</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[-0.5,\,1.5] \times [-0.5,\,0.5]</annotation></semantics></math>, all boundaries with the exact velocity, pressure up to a constant (compared without the mean):</p>
+<table>
+  <tr><th>Mesh</th><th>outer steps</th><th>L2 error u</th><th>L2 error p</th></tr>
+  <tr><td>16 × 8</td><td>94</td><td>2.96 · 10⁻²</td><td>1.26 · 10⁻²</td></tr>
+  <tr><td>32 × 16</td><td>153</td><td>7.48 · 10⁻³</td><td>3.35 · 10⁻³</td></tr>
+  <tr><td>64 × 32</td><td>393</td><td>1.92 · 10⁻³</td><td>9.19 · 10⁻⁴</td></tr>
+</table>
+<p>Observed order from the two fine meshes: 1.96 in u, 1.87 in p. With first-order convection it drops to 0.87 and 0.95.</p>
+<p>In a channel of length 4 and height 1 with a parabolic inlet (mean velocity 1), no-slip walls and fixed pressure at the outlet, the pressure gradient is <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>12</mn><mi mathvariant="normal">μ</mi><mi>U</mi><mo>/</mo><msup><mrow><mi>H</mi></mrow><mrow><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">12 \mu U/H^2</annotation></semantics></math>: computed 0.11897 against 0.12, the velocity in the cell near the centre at the outlet 1.4914 against 1.4941.</p>
+
+<h2 id="turbulenz">Turbulence models</h2>
+<p>The turbulence models of the module (Spalart-Allmaras, k-ω SST, k-ω after Wilcox) read density, velocity, its gradients, the mass flux per face and the wall distance from the density-based solver. Instead of writing them a second time, they run on a <i>shadow solver</i> on the same mesh that takes no flow step of its own. One outer step:</p>
+<ol>
+  <li>one SIMPLE or SIMPLEC step with the <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">μ</mi></mrow><mrow><mi>t</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\mu_t</annotation></semantics></math> of the previous step,</li>
+  <li>velocity and pressure into the shadow (density fixed, pressure raised by a reference),</li>
+  <li>one step of the turbulence equations with the flow fixed (Gauss-Seidel as in the density-based solver),</li>
+  <li><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">μ</mi></mrow><mrow><mi>t</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\mu_t</annotation></semantics></math> back to the pressure-based solver.</li>
+</ol>
+<p>What matters is the flux that transports the turbulence quantities. After every residual evaluation of the shadow, every face carries exactly the mass flux <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mover accent="true"><mrow><mi>m</mi></mrow><mo stretchy="true">˙</mo></mover></mrow><mrow><mi>f</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\dot m_f</annotation></semantics></math> of the pressure-based solver – the same divergence-free flux the momentum uses, not that of a compressible scheme. The reference pressure of the shadow is chosen so that the largest velocity there has Mach number 0.1; it only sets the pseudo-time of the turbulence equations (through the spectral radius), not the flux.</p>
+<p>Boundaries: a wall of the pressure-based solver becomes a no-slip wall (wall distance, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover accent="true"><mrow><mi mathvariant="normal">ν</mi></mrow><mo stretchy="true">˜</mo></mover><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\tilde\nu = 0</annotation></semantics></math> or the wall value of ω); a moving wall needs one fixed velocity per boundary. An inlet prescribes the free-stream turbulence quantities, and so does a pressure boundary where mass flows in; symmetry is zero gradient.</p>
+<p>Checked on the flat plate at <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>R</mi><mi>e</mi><mo>=</mo><mn>2</mn><mo>⋅</mo><msup><mn>10</mn><mrow><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">Re = 2 \cdot 10^6</annotation></semantics></math> per metre (12 + 96 × 48 cells, first cell at <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mi>y</mi></mrow><mrow><mo form="prefix" lspace="0" rspace="0">+</mo></mrow></msup><mo>≈</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">y^+ \approx 1</annotation></semantics></math>), <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>c</mi></mrow><mrow><mi>f</mi></mrow></msub></mrow><annotation encoding="application/x-tex">c_f</annotation></semantics></math> against Coles-Fernholz <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>c</mi></mrow><mrow><mi>f</mi></mrow></msub><mo>=</mo><mn>2</mn><mo>/</mo><mo stretchy="false">(</mo><mi>ln</mi><mo>⁡</mo><mspace width="0.1667em"/><mi>R</mi><msub><mrow><mi>e</mi></mrow><mrow><mi mathvariant="normal">θ</mi></mrow></msub><mo>/</mo><mn>0.38</mn><mo>+</mo><mn>3.7</mn><msup><mrow><mo stretchy="false">)</mo></mrow><mrow><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">c_f = 2/(\ln Re_\theta/0.38 + 3.7)^2</annotation></semantics></math> at the <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>R</mi><msub><mrow><mi>e</mi></mrow><mrow><mi mathvariant="normal">θ</mi></mrow></msub></mrow><annotation encoding="application/x-tex">Re_\theta</annotation></semantics></math> of the computation, beside the density-based solver on the same mesh at Mach 0.2:</p>
+<table>
+  <tr><th>Computation</th><th>steps to <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>8</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-8}</annotation></semantics></math></th><th>x = 1.0</th><th>x = 1.5</th><th>x = 1.9</th></tr>
+  <tr><td>SA, pressure-based</td><td>1094</td><td>−1.3 %</td><td>+0.2 %</td><td>+1.0 %</td></tr>
+  <tr><td>SA, density-based, Mach 0.2</td><td>27 (Newton)</td><td>−0.8 %</td><td>−0.4 %</td><td>+0.6 %</td></tr>
+  <tr><td>SST, pressure-based</td><td>1270</td><td>−5.1 %</td><td>−4.0 %</td><td>−3.5 %</td></tr>
+  <tr><td>SST, density-based, Mach 0.2</td><td>396 (Newton)</td><td>−6.0 %</td><td>−4.5 %</td><td>−3.8 %</td></tr>
+</table>
+<p>At the same location the pressure-based <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>c</mi></mrow><mrow><mi>f</mi></mrow></msub></mrow><annotation encoding="application/x-tex">c_f</annotation></semantics></math> lies 0.4 to 0.8 % above the density-based value – about the amount by which compressibility at Mach 0.2 lowers skin friction. That SST lies below Coles-Fernholz on this plate shows in both solvers alike; it is not a feature of the coupling. At Mach 0.05 the density-based solver with the Roe flux no longer converges on this mesh (2.6 of the reference after 600 steps) – there the pressure-based solver is the way.</p>
+
+<h2 id="aufruf">On the command line</h2>
+<p><code>-op:rechne -loeser:druck</code> runs a case with the pressure-based solver instead of the density-based one. The mesh comes from <code>-netz:</code> or <code>-form:</code> as usual; the case needs the inflow <code>-u:UX,UY,UZ</code>, the density <code>-dichte:</code> (default 1) and exactly one of <code>-zaehigkeit:MU</code> and <code>-re:RE</code> (then <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">μ</mi><mo>=</mo><mi mathvariant="normal">ρ</mi><mspace width="0.1667em"/><mo>|</mo><mi>u</mi><mo>|</mo><mspace width="0.1667em"/><mi>L</mi><mo>/</mo><mspace width="0.1667em"/><mi>Re</mi><mo>⁡</mo></mrow><annotation encoding="application/x-tex">\mu = \rho\,|u|\,L/\mathrm{Re}</annotation></semantics></math> with <code>-relaenge:L</code>, default 1).</p>
+<ul>
+  <li>Boundaries: <code>-randbedingung:NAME=einlass|wand|wand:UX:UY:UZ|druck[:P]|symmetrie</code>. Without an entry the kind of the boundary in the mesh applies: wall no-slip, inlet with the inflow, outlet and far field as a pressure boundary with p = 0, symmetry.</li>
+  <li>Method: <code>-druckverfahren:simplec|simple</code>, <code>-druckordnung:1|2</code>, <code>-relaxu:</code>, <code>-relaxp:</code>.</li>
+  <li>Turbulence: <code>-turbulenz:laminar|sa|sst|wilcox</code>; Spalart-Allmaras with <code>-nutverhaeltnis:</code> (default 3), k-ω with <code>-turbulenzgrad:</code> in per cent (default 1) and <code>-mutverhaeltnis:</code> (default 1), giving <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo>=</mo><mstyle displaystyle="false"><mfrac><mrow><mn>3</mn></mrow><mrow><mn>2</mn></mrow></mfrac></mstyle><mo stretchy="false">(</mo><mi>T</mi><mi>u</mi><mspace width="0.1667em"/><mo>|</mo><mi>u</mi><mo>|</mo><msup><mrow><mo stretchy="false">)</mo></mrow><mrow><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">k = \tfrac{3}{2} (Tu\,|u|)^2</annotation></semantics></math> and <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">ω</mi><mo>=</mo><mi mathvariant="normal">ρ</mi><mi>k</mi><mo>/</mo><msub><mrow><mi mathvariant="normal">μ</mi></mrow><mrow><mi>t</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\omega = \rho k/\mu_t</annotation></semantics></math> with <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">μ</mi></mrow><mrow><mi>t</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\mu_t</annotation></semantics></math> from the ratio; also <code>-turbulenzcfl:</code>, <code>-turbulenzschritte:</code>.</li>
+  <li>Stops after <code>-schritte:</code> or when mass, momentum and turbulence have fallen by <code>-ordnungen:</code>; return 0 converged, 4 not converged, 1 for wrong switches. <code>-aus:</code> writes u, v, w, magnitude, p and the fields of the turbulence model as VTK.</li>
+</ul>
+<p>The plate of the turbulence probe with Spalart-Allmaras converges like this in 1092 steps (25 s):</p>
+<pre><code>-op:rechne -form:platte -n:12,96,48 -vorlauf:0.33 -laenge:2 -hoehe:1 -qy:1.25
+  -loeser:druck -u:1,0,0 -re:2e6 -turbulenz:sa -ordnungen:8
+  -randbedingung:einlass=einlass,auslass=druck,oben=druck,vorlauf=symmetrie,platte=wand</code></pre>
+
+<h2 id="grenzen">Limits</h2>
+<ul>
+  <li>Steady and incompressible only; no energy equation, no variable density.</li>
+  <li>Turbulence models only loosely coupled (one step of the turbulence equations per outer step), without k-ε, transition, wall functions and roughness; convection of the turbulence quantities is first order.</li>
+  <li>Boundaries: fixed velocity (including no-slip wall), fixed pressure, symmetry. No periodic boundary, no rotating frame.</li>
+  <li>On the command line (see above), but not yet in the app.</li>
+  <li>The pressure at a pressure boundary is the static pressure; backflow there is admitted with the cell velocity, not limited.</li>
+</ul>
+
+<h2 id="quellen">Sources</h2>
+<p>Full references are in the module's <a href="referenzen.html">references</a>: <a href="referenzen.html#R226">R226</a>, <a href="referenzen.html#R227">R227</a>, <a href="referenzen.html#R228">R228</a>, <a href="referenzen.html#R229">R229</a>.</p>
+
+<footer>
+envisionz-framework-cfd · Background to <a href="index.html#zeit">Time integration and solvers</a> · Probes: <code>Druckloeserprobe</code>, <code>Druckturbulenzprobe</code>, <code>Druckkommandoprobe</code>
+</footer>
+</div>
+</main>
+<script>
+(function () {
+  var links = {};
+  document.querySelectorAll('nav.leiste a.rubrik').forEach(function (a) {
+    var h = a.getAttribute('href');
+    if (h.charAt(0) === '#') { links[h.substring(1)] = a; }
+  });
+  var ziele = Object.keys(links).map(function (k) { return document.getElementById(k); })
+                                .filter(Boolean);
+  if (!ziele.length || !('IntersectionObserver' in window)) { return; }
+  var sichtbar = {};
+  var beob = new IntersectionObserver(function (eintraege) {
+    eintraege.forEach(function (x) { sichtbar[x.target.id] = x.isIntersecting; });
+    var erstes = ziele.find(function (z) { return sichtbar[z.id]; });
+    if (!erstes) { return; }
+    Object.keys(links).forEach(function (k) { links[k].classList.remove('jetzt'); });
+    links[erstes.id].classList.add('jetzt');
+  }, {rootMargin: '0px 0px -70% 0px'});
+  ziele.forEach(function (z) { beob.observe(z); });
+})();
+(function () {
+  // 2026-11-15: Rubriken mit zugeklappten Unterseiten (lange Module)
+  var listen = document.querySelectorAll('nav.leiste div.unterliste');
+  if (!listen.length) { return; }
+  function oeffne(anker) {
+    listen.forEach(function (l) { if (l.getAttribute('data-rubrik') === anker) { l.hidden = false; } });
+  }
+  listen.forEach(function (l) {
+    var kopf = l.previousElementSibling;
+    if (!kopf || !kopf.classList.contains('rubrik')) { return; }
+    kopf.addEventListener('click', function (e) {
+      l.hidden = !l.hidden;
+      if (kopf.getAttribute('href').charAt(0) !== '#') { e.preventDefault(); }
+    });
+  });
+  if (location.hash) { oeffne(location.hash.substring(1)); }
+})();
+(function () {
+  // WB12 (2026-10-04): Suche ueber alle Seiten
+  var feld = document.querySelector('nav.leiste .suche input');
+  if (!feld) { return; }
+  var aus = document.querySelector('nav.leiste .suche .treffer');
+  var basis = feld.getAttribute('data-wurzel');
+  var angefordert = false;
+  function lade(weiter) {
+    if (window.SUCHE) { weiter(); return; }
+    if (angefordert) { return; }
+    angefordert = true;
+    var s = document.createElement('script');
+    s.src = feld.getAttribute('data-index');
+    s.onload = weiter;
+    document.head.appendChild(s);
+  }
+  function suche() {
+    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
+                      .filter(function (w) { return w.length >= 2; });
+    aus.textContent = '';
+    if (!q.length || !window.SUCHE) { return; }
+    var liste = [];
+    window.SUCHE.forEach(function (e) {
+      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
+      for (var i = 0; i < q.length; i++) {
+        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
+        if (!imTitel && !imText) { return; }
+        punkte += imTitel ? 10 : 1;
+      }
+      liste.push([punkte, e]);
+    });
+    liste.sort(function (a, b) { return b[0] - a[0]; });
+    liste.slice(0, 30).forEach(function (x) {
+      var a = document.createElement('a');
+      a.href = basis + x[1][0];
+      a.textContent = x[1][1];
+      var m = document.createElement('span');
+      m.textContent = x[1][2];
+      a.appendChild(m);
+      aus.appendChild(a);
+    });
+    if (!liste.length) { aus.textContent = feld.getAttribute('data-leer'); }
+  }
+  feld.addEventListener('input', function () { lade(suche); });
+})();
+(function () {
+  // NEU 2026-11-12 (Eignerwunsch): die Leiste sprang nach jedem Klick auf
+  // einen Eintrag weiter unten an den Anfang, weil jede Seite eine neue
+  // Leiste laedt. Beim Klick merkt sich die Seite, wie weit der Eintrag
+  // vom oberen Rand der Leiste stand; die naechste Seite stellt ihren
+  // aktiven Eintrag wieder dorthin. Ohne Merkwert (Lesezeichen, Suche,
+  // erster Aufruf) wird der aktive Eintrag in die Mitte geholt.
+  var nav = document.querySelector('nav.leiste');
+  if (!nav) { return; }
+  var SCHLUESSEL = 'leistenlage';
+  var akt = nav.querySelector('a.unterseite.aktiv') || nav.querySelector('a.eintrag.aktiv');
+  var abstand = null;
+  try {
+    var w = sessionStorage.getItem(SCHLUESSEL);
+    sessionStorage.removeItem(SCHLUESSEL);
+    if (w !== null && w !== '' && isFinite(w)) { abstand = Number(w); }
+  } catch (e) { /* ohne Speicher: nur mittig holen */ }
+  if (akt) {
+    var oben = akt.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop;
+    if (abstand !== null) {
+      nav.scrollTop = Math.max(0, oben - abstand);
+    } else {
+      nav.scrollTop = Math.max(0, oben - nav.clientHeight / 2);
+    }
+  }
+  nav.addEventListener('click', function (ev) {
+    var a = ev.target.closest ? ev.target.closest('a') : null;
+    if (!a || !nav.contains(a)) { return; }
+    try {
+      sessionStorage.setItem(SCHLUESSEL,
+          String(a.getBoundingClientRect().top - nav.getBoundingClientRect().top));
+    } catch (e) { /* ohne Speicher springt die Leiste nur in die Mitte */ }
+  });
+})();
+</script>
+</body>
+</html>
