@@ -180,6 +180,7 @@ math[display="block"]{margin:10px 0}
 <a class="unterseite" href="hochordnung.html">High order – flux reconstruction</a>
 <a class="unterseite" href="rekonstruktion.html">Gradients and limiters – background</a>
 <a class="unterseite" href="turbomaschine.html">Turbomachinery – geometry, mesh and performance</a>
+<a class="unterseite" href="verfahrensfrage.html">Is there a general method? – the question in formulas</a>
 <a class="rubrik" href="index.html#zeit">Time integration and solvers</a>
 <a class="unterseite" href="druck.html">Pressure-based solver – background</a>
 <a class="unterseite" href="duesenanfang.html">Initial field for nozzles from stream-tube theory – background</a>
@@ -316,9 +317,9 @@ math[display="block"]{margin:10px 0}
   <tr><th>U-MUSCL (<code>-umuscl:</code>)</th><td>× O</td><td>–</td><td>× P</td><td>× Q</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
   <tr><th>quadratic reconstruction</th><td>× O</td><td>× P</td><td>–</td><td>× Q</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
   <tr><th>species</th><td>✓</td><td>× Q</td><td>× Q</td><td>–</td><td>× R</td><td>× S</td><td>× T</td><td>× U</td></tr>
-  <tr><th>real gas (<code>-realgas:</code>)</th><td>✓</td><td>✓</td><td>✓</td><td>× R</td><td>–</td><td>× S</td><td>× T</td><td>✓</td></tr>
-  <tr><th>entropy-stable flux (<code>-fluss:es</code>)</th><td>✓</td><td>✓</td><td>✓</td><td>× S</td><td>× S</td><td>–</td><td>✓</td><td>✓</td></tr>
-  <tr><th>phase lag</th><td>✓</td><td>✓</td><td>✓</td><td>× T</td><td>× T</td><td>✓</td><td>–</td><td>× U</td></tr>
+  <tr><th>real gas (<code>-realgas:</code>)</th><td>✓</td><td>✓</td><td>✓</td><td>× R</td><td>–</td><td>✓</td><td>✓</td><td>✓</td></tr>
+  <tr><th>entropy-stable flux (<code>-fluss:es</code>)</th><td>✓</td><td>✓</td><td>✓</td><td>× S</td><td>✓</td><td>–</td><td>✓</td><td>✓</td></tr>
+  <tr><th>phase lag</th><td>✓</td><td>✓</td><td>✓</td><td>× T</td><td>✓</td><td>✓</td><td>–</td><td>× U</td></tr>
   <tr><th>mass conservation, chosen explicitly</th><td>✓</td><td>✓</td><td>✓</td><td>× V</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
 </table>
 
@@ -343,8 +344,8 @@ math[display="block"]{margin:10px 0}
   <tr><td>P</td><td>quadratic not with U-MUSCL</td><td>Both add their own second-order term to the linear face value. Together it would count twice.</td></tr>
   <tr><td>Q</td><td>U-MUSCL and quadratic not with species</td><td>The mass fractions are reconstructed linearly or without the correction. The mixture quantities at the face would then not match density and energy.</td></tr>
   <tr><td>R</td><td>real gas not with a mixture</td><td>Both set their own substitute gas per cell. Only one of them is built at a time.</td></tr>
-  <tr><td>S</td><td>entropy-stable flux only for an ideal gas</td><td>The entropy variables and the logarithmic mean hold for an ideal gas with fixed γ.</td></tr>
-  <tr><td>T</td><td>phase lag only for an ideal gas</td><td>From the code: the cell beyond the boundary carries the gas of its own instant. That would be wrong for a gas that changes from cell to cell. Phase lag is also rejected at a sliding interface.</td></tr>
+  <tr><td>S</td><td>entropy-stable flux not with species</td><td>For a mixture the entropy depends on the mass fractions. For a real gas the entropy variables have come from the equation of state since 14 December 2026 (<a href="fluss.html#esrealgas">entropy-stable flux with a real gas</a>). The entropy-conserving form <code>:ec</code> of the central flux still takes only an ideal gas; its logarithmic mean holds for fixed γ.</td></tr>
+  <tr><td>T</td><td>phase lag not with species</td><td>From the code: the cell beyond the boundary stands for the shifted state. For a real gas, its gas has come from the equation of state at that state since 14 December 2026 (<a href="zeit.html#phasenrealgas">phase lag with a real gas</a>); for a mixture the mass fractions would have to be shifted as well, which the code does not do. Phase lag is also rejected at a sliding interface.</td></tr>
   <tr><td>U</td><td>species and phase lag not on periodic boundaries without match</td><td>Without a match (rotated cut), the partner of a boundary face is a weighted layer, not a single face. Mass fractions and phase lag couple only face to face.</td></tr>
   <tr><td>V</td><td>mass conservation not with species</td><td>Conservation is built only for the total mass. With species, each partial density would have to be carried on its own. With the default <code>auto</code>, the switch stays off silently with species.</td></tr>
 </table>
@@ -367,20 +368,18 @@ math[display="block"]{margin:10px 0}
   <tr><td><code>-zaehigkeit:stoffwerte</code></td><td><code>-gemisch:ja</code>, <code>-mechanismus:</code> or <code>-realgas:</code> with transport properties</td><td>An ideal gas has no transport properties.</td></tr>
   <tr><td><code>-realgas:</code>, <code>-mechanismus:</code>, <code>-gemisch:ja</code></td><td>units: <code>-p:</code> and <code>-t:</code></td><td>The equations of state work in pascal and kelvin.</td></tr>
   <tr><td><code>-anfang:linear</code>, <code>-anfang:quasi1d</code></td><td>no mixture</td><td>The initial field uses one gas.</td></tr>
-  <tr><td><code>-einlassgrenzschicht:</code></td><td><code>-einlassform:druck</code>, no real gas</td><td>The profile is laid over the stagnation quantities of the pressure form.</td></tr>
+  <tr><td><code>-einlassgrenzschicht:</code></td><td><code>-einlassform:druck</code></td><td>The profile is laid over the stagnation quantities of the pressure form.</td></tr>
   <tr><td>boundary type <code>gehaeuse</code></td><td><code>-drehung:</code> and viscosity</td><td>The wall is at rest in the absolute frame and moves relative to the rotating one.</td></tr>
   <tr><td>boundary type <code>nabenleck:</code></td><td><code>-drehung:</code></td><td>The swirl of the leakage refers to the rotation of the hub.</td></tr>
-  <tr><td><code>-vorkondzaeh:voll</code></td><td>no real gas</td><td>The Jacobian of the viscous flux assumes <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>=</mo><mi>p</mi><mo>/</mo><mo stretchy="false">(</mo><mi mathvariant="normal">ρ</mi><mi>R</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">T = p/(\rho R)</annotation></semantics></math> and a fixed <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>c</mi></mrow><mrow><mi>v</mi></mrow></msub></mrow><annotation encoding="application/x-tex">c_v</annotation></semantics></math>.</td></tr>
-  <tr><td><code>-einlassform:riemann</code></td><td>with a real gas the inlet computes in the pressure form</td><td>The Riemann invariants hold for the ideal gas.</td></tr>
+  <tr><td><code>-vorkondzaeh:voll</code></td><td>no mixture</td><td>For a mixture, temperature and properties depend on the mass fractions; the Jacobian of the viscous flux does not know them. For a real gas the derivatives come from the equation of state since 14 December 2026 (<a href="zeit.html#vorkondrealgas">Preconditioner for a real gas</a>).</td></tr>
 </table>
 
 <h2 id="realgas">Real gas</h2>
-<p>Since 8 December 2026, <code>-realgas:</code> also works with the flux <code>turkel</code> (with and without <code>-zeitvorkond:ja</code>), the boundary <code>ruhestrom:</code> and the start <code>-anfang:quasi1d</code> with supersonic inflow (<a href="fluss.html#turkel-real">Turkel with a real gas</a>, <a href="raender.html#realgas">boundaries with a real gas</a>, <a href="duesenanfang.html">initial field from the stream tube</a>). Still ideal gas only:</p>
+<p>Since 8 December 2026, <code>-realgas:</code> also works with the flux <code>turkel</code> (with and without <code>-zeitvorkond:ja</code>), the boundary <code>ruhestrom:</code> and the start <code>-anfang:quasi1d</code> with supersonic inflow (<a href="fluss.html#turkel-real">Turkel with a real gas</a>, <a href="raender.html#realgas">boundaries with a real gas</a>, <a href="duesenanfang.html">initial field from the stream tube</a>), and since 14 December 2026 also <code>-einlassgrenzschicht:</code> and <code>-einlassform:riemann</code> via the isentrope of the equation of state (<a href="raender.html#realgas">boundaries with a real gas</a>). Still ideal gas only:</p>
 <ul>
-  <li>the entropy-stable flux (reason S) and the phase lag, harmonic and in the time domain (reason T);</li>
+  <li>the entropy-conserving form <code>:ec</code> of the central flux (reason S). The entropy-stable flux <code>es</code> and the phase lag, harmonic and in the time domain, have also worked with a real gas since 14 December 2026 (<a href="fluss.html#esrealgas">entropy-stable flux with a real gas</a>, <a href="zeit.html#phasenrealgas">phase lag with a real gas</a>);</li>
   <li>the real gas together with a mixture or species (reason R);</li>
-  <li><code>-vorkondzaeh:voll</code>, <code>-einlassgrenzschicht:</code> and <code>-einlassform:riemann</code> (table above);</li>
-  <li>the graphics unit (see below), flux reconstruction and SBP-SAT of high order (<a href="hochordnung.html">High order</a>) and the pressure-based solver, which computes with a fixed density (<a href="druck.html">Pressure-based solver</a>).</li>
+  <li>the graphics unit (see below). Flux reconstruction and SBP-SAT of high order compute with a real gas since 14 December 2026, SBP-SAT only with the central two-point flux (<a href="hochordnung.html#realgas">High order, real gas</a>). Since 14 December 2026 the pressure-based solver takes the real gas as a fixed density <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">ρ</mi><mo stretchy="false">(</mo><mi>P</mi><mo>,</mo><mi>T</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\rho(P, T)</annotation></semantics></math> or weakly compressible at fixed temperature, without an energy equation (<a href="druck.html#dichte">Pressure-based solver</a>).</li>
 </ul>
 
 <h2 id="gpu">What the graphics unit does not compute</h2>
@@ -392,6 +391,7 @@ math[display="block"]{margin:10px 0}
   <li>with U-MUSCL or quadratic reconstruction (the kernels reconstruct linearly with the gradient);</li>
   <li>with a smoothed limiter, the hull limiter, MLP, the Wang threshold or the limiter on the absolute velocity;</li>
   <li>with α damping of the viscous fluxes, on periodic boundaries without match, at time-accurate sliding interfaces;</li>
+  <li>with the cell value as interior state of the inlets (<code>-einlasswert:zelle</code>, <a href="raender.html#einlasswert">Boundaries</a>);</li>
   <li>with mass conservation chosen explicitly (with <code>auto</code> it runs, and the mass is not held).</li>
 </ul>
 <p>The CPU computes no-slip walls even when the rest runs on the graphics unit (type <code>CPU</code> in the kernels).</p>
