@@ -174,6 +174,7 @@ math[display="block"]{margin:10px 0}
 <div class="rubriken">
 <a class="rubrik" href="#grundsaetze">Grundsätze des Moduls</a>
 <a class="rubrik" href="#abruf">Der Abruf</a>
+<a class="rubrik" href="#netzweg">Der Netzweg</a>
 <a class="rubrik" href="#gnss">Quellen der Satellitennavigation</a>
 <a class="rubrik" href="#pruefung">Wie geprüft wird</a>
 <a class="rubrik" href="#grenzen">Was das Modul nicht kann</a>
@@ -311,11 +312,11 @@ math[display="block"]{margin:10px 0}
 
 <!-- Zahlen nachgezählt 2026-12-18: Klassen = .java unter src/, Proben = Klassen mit main unter test/ -->
 <div class="zahlen">
-  <div class="zahl"><b>4</b><span>Klassen in zwei Paketen</span></div>
+  <div class="zahl"><b>9</b><span>Klassen in zwei Paketen</span></div>
   <div class="zahl"><b>0</b><span>Abhängigkeiten, reines JDK</span></div>
   <div class="zahl"><b>4</b><span>erlaubte Rechner für die Satellitennavigation</span></div>
-  <div class="zahl"><b>2</b><span>Proben ohne Netz, dazu eine Handprobe gegen die echten Dienste</span></div>
-  <div class="zahl"><b>8</b><span>Gegenproben</span></div>
+  <div class="zahl"><b>5</b><span>Proben ohne Netz, dazu eine Handprobe gegen die echten Dienste</span></div>
+  <div class="zahl"><b>26</b><span>Gegenproben</span></div>
 </div>
 
 <h2 id="grundsaetze">Grundsätze des Moduls</h2>
@@ -340,7 +341,28 @@ math[display="block"]{margin:10px 0}
     <div class="feld"><h4>Eingesetzt in</h4><div class="einsatz"><span class="chip">netzabruf.gnss: Almanache und Rundfunkdateien</span></div>
       <h4 style="margin-top:10px">Wofür</h4><p>Öffentliche Messdaten und Produkte, die täglich neu erscheinen, ohne einen Browser und ohne dass der Rechner etwas über sich verrät.</p></div>
   </div>
-  <p>HTTPS vertraut den Wurzelzertifikaten des JDK und unter Windows zusätzlich denen des Systems – derselben Liste, mit der auch Browser und andere Programme des Rechners prüfen. Ohne sie scheitert der Abruf auf Rechnern, deren Virenschutz oder Netzzugang HTTPS selbst prüft.</p>
+  <p>Der Abruf geht über den Netzweg unten: jede Anfrage einzeln, jede Umleitung vor der nächsten Verbindung gegen die Liste geprüft. HTTPS vertraut den Wurzelzertifikaten des JDK und den ausdrücklich freigegebenen Zertifikaten; die Systemliste des Rechners wird nicht übernommen.</p>
+</div>
+
+<h2 id="netzweg">Der Netzweg <span class="paket">envisionz.netzabruf</span></h2>
+<p>Alle Programmteile, die etwas aus dem Netz holen – das Internetradio, der Abruf oben und das Holen des Markenkatalogs –, gehen über denselben, eigenen HTTP-Weg. Er baut die Verbindung selbst über Sockets auf, statt einen allgemeinen HTTP-Client zu benutzen, damit jede Grenze an einer Stelle steht und geprüft werden kann.</p>
+<div class="karte">
+  <h3><code>Netzregeln</code>, <code>HttpLeser</code>, <code>Netzvertrauen</code>, <code>Zertifikatsfehler</code>, <code>Netztext</code></h3>
+  <p class="zweck">Was erlaubt ist, wie gelesen wird, wem vertraut wird.</p>
+  <div class="gitter">
+    <div class="feld"><h4>Regeln</h4><ul class="meth">
+      <li>nur <code>http</code> und <code>https</code>, keine Anmeldeangaben in der Adresse</li>
+      <li>kein eigener Rechner, kein Heimnetz, keine Adressen aus dem Zwischennetz der Anbieter, kein Multicast, keine reservierten Bereiche</li>
+      <li>der Name wird aufgelöst und genau mit der geprüften Adresse verbunden</li>
+      <li>Zeitgrenzen für Verbindung und Lesen, Zahl der Weiterleitungen begrenzt</li></ul></div>
+    <div class="feld"><h4>Lesen</h4><ul class="meth">
+      <li>Kopfzeile höchstens 8 KiB, höchstens 100 Kopfzeilen</li>
+      <li>gestückelter Inhalt, Längenangabe, Größengrenze; darüber ist ein Fehler, kein stilles Abschneiden</li>
+      <li><code>oeffne</code> folgt Weiterleitungen und verlangt die Antwort 200; <code>anfrage</code> ist genau ein Schritt mit beliebigem Status, für Aufrufer, die Weiterleitungen selbst prüfen</li>
+      <li>gesendet werden nur Adresse, Kennung, <code>Accept</code> und <code>Connection</code></li></ul></div>
+  </div>
+  <p><b>Zertifikate.</b> Geprüft wird gegen die Wurzelzertifikate des JDK und gegen die ausdrücklich freigegebenen Zertifikate, mit Prüfung des Rechnernamens. Prüft ein Virenscanner oder eine Firewall verschlüsselte Verbindungen, legt sie ein eigenes Zertifikat vor, das Java nicht kennt. Dann bricht die Verbindung mit einer Meldung ab, die den Aussteller nennt, und das Zertifikat wird zur Freigabe vorgelegt – freigegeben wird nur in den App-Einstellungen, nach einem Vergleich des Fingerabdrucks. Eine Freigabe gilt für alle Programmteile mit Netzzugriff, nicht für Java insgesamt. Die Liste des Betriebssystems wird nie als Ganzes übernommen: sie enthält alles, was andere Programme dort eingetragen haben.</p>
+  <p>Ohne Oberfläche (Kommandozeile) liegt die Freigabe im Ordner <code>.envisionz</code> des Benutzers oder in dem Ordner, den die Systemeigenschaft <code>envisionz.netz.vertrauen</code> nennt; in den Apps im Arbeitsordner.</p>
 </div>
 
 <h2 id="gnss">Quellen der Satellitennavigation <span class="paket">envisionz.netzabruf.gnss</span></h2>
@@ -365,6 +387,7 @@ Almanach a = Almanachleser.lies(alm);</code></pre></div>
 <h2 id="pruefung">Wie geprüft wird</h2>
 <ul>
   <li>Ohne Netz, gegen einen Server auf dem eigenen Rechner: Rechnerliste, nur HTTPS, Anmeldeangaben, der Kopf, den der Server sieht (nur der Kennsatz), Speicher und Ablauf, veraltet und fehlend, Umleitungen (erlaubt, fremd – abgewiesen vor der Verbindung –, im Kreis, ohne Ziel), Größe angesagt und gezählt, langsamer Kopf und tröpfelnder Rumpf, abgebrochene Verbindung, keine Hilfsdatei zurückgelassen, Ablagepfad ohne Sonderzeichen.</li>
+  <li>Der Netzweg, ebenfalls gegen einen Server auf dem eigenen Rechner und am Datenstrom: verbotene Adressen, Kopfgrenzen, Weiterleitungen (drei gefolgt, vier abgewiesen, ins Heimnetz und auf eine Datei abgewiesen), gestückelter Inhalt und Größengrenze, ein einzelner Schritt ohne Weiterleitung, nur die Kennung im Kopf, ungültige Kennung abgewiesen; Zertifikate mit einer eigenen Prüfstelle: Freigabe wirkt, falscher Rechnername wird trotz Freigabe abgewiesen, nur ein unbekannter Aussteller ist ein Zertifikatsfehler.</li>
   <li>Die Adressen der drei Dienste, die Auswertung der Galileo-Liste an einem Ausschnitt mit ihren Eigenheiten und der Abruf aus einem vorbereiteten Speicher.</li>
   <li>Eine Handprobe holt alle Dateiarten von den echten Diensten; die Dateien eines Tages sind byteidentisch mit den Beispieldaten des Projekts.</li>
 </ul>
