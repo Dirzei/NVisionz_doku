@@ -433,6 +433,17 @@ math[display="block"]{margin:10px 0}
 <figcaption>The PDF example: eight codes decode to -----A---B. The first code 258 is still unknown when it is read; its entry is the previous string plus that string’s first character.</figcaption>
 </figure>
 
+<h2 id="unixcompress">Unix compress (.Z)</h2>
+<p>The oldest of the LZW formats has a reader of its own, <code>UnixCompress</code>, because it differs from PDF, TIFF and GIF in four points. Satellite navigation data still arrive packed this way (orbits and code biases of the years before 2020).</p>
+<ul>
+  <li><b>Three-byte header:</b> <code>1F 9D</code> and a byte with the largest width <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>b</mi></mrow><mrow><mtext>max</mtext></mrow></msub></mrow><annotation encoding="application/x-tex">b_\text{max}</annotation></semantics></math> (9 to 16) in the lower five bits and block mode in bit 7. Without block mode there is no clear code, and code 256 is an ordinary entry.</li>
+  <li><b>Up to 16 bits</b> instead of 12, bits least significant first as in GIF.</li>
+  <li><b>Groups of eight.</b> The writer emits codes in groups of eight; when the width changes or a clear code comes, the started group is padded with fill bits until <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>8</mn><mspace width="0.1667em"/><mi>w</mi></mrow><annotation encoding="application/x-tex">8\,w</annotation></semantics></math> bits are complete. A reader that ignores this is off from the first width change.</li>
+  <li><b>When the width grows.</b> As in the reference readers (<code>ncompress</code>, <code>unlzw</code> from gzip) the width changes as soon as the next free slot exceeds <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext>maxcode</mtext></mrow><annotation encoding="application/x-tex">\text{maxcode}</annotation></semantics></math>, with <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext>maxcode</mtext><mo>=</mo><msup><mrow><mn>2</mn></mrow><mrow><mi>w</mi></mrow></msup><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\text{maxcode} = 2^w - 1</annotation></semantics></math>, at the largest width <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mn>2</mn></mrow><mrow><msub><mrow><mi>b</mi></mrow><mrow><mtext>max</mtext></mrow></msub></mrow></msup></mrow><annotation encoding="application/x-tex">2^{b_\text{max}}</annotation></semantics></math>. Entries are added only while the free slot is below <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mn>2</mn></mrow><mrow><msub><mrow><mi>b</mi></mrow><mrow><mtext>max</mtext></mrow></msub></mrow></msup></mrow><annotation encoding="application/x-tex">2^{b_\text{max}}</annotation></semantics></math>.</li>
+</ul>
+<p>The last rule has a quirk that only shows at the smallest width: with <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>b</mi></mrow><mrow><mtext>max</mtext></mrow></msub><mo>=</mo><mn>9</mn></mrow><annotation encoding="application/x-tex">b_\text{max} = 9</annotation></semantics></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext>maxcode</mtext></mrow><annotation encoding="application/x-tex">\text{maxcode}</annotation></semantics></math> becomes <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mn>2</mn></mrow><mrow><mn>9</mn></mrow></msup><mo>=</mo><mn>512</mn></mrow><annotation encoding="application/x-tex">2^9 = 512</annotation></semantics></math> after the first change, the free slot reaches 512 – and the width grows to 10 bits although no entries are added any more. A reader that stops at <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>b</mi></mrow><mrow><mtext>max</mtext></mrow></msub></mrow><annotation encoding="application/x-tex">b_\text{max}</annotation></semantics></math> reads 9-bit codes from there on and returns garbage; gzip and ncompress read 10 bits. For <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>b</mi></mrow><mrow><mtext>max</mtext></mrow></msub><mo>≥</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">b_\text{max} \ge 10</annotation></semantics></math> the difference does not show, because the clear code comes first or the width is already the largest.</p>
+<p>The probe checks this on a hand-built stream (256 codes of 9 bits, then two of 10 bits) and on streams of all widths 9 to 16 with and without block mode from its own probe encoder, which were additionally cross-read with <code>gzip -dc</code> outside the probe.</p>
+
 <h2 id="folgt">What follows from it</h2>
 <p><b>Assumptions.</b> Writer and reader start with the same dictionary of the <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mn>2</mn></mrow><mrow><mi>b</mi></mrow></msup></mrow><annotation encoding="application/x-tex">2^b</annotation></semantics></math> single characters and the same rules for width and clear code; codes are at most 12 bits wide.</p>
 <ul>
@@ -455,13 +466,13 @@ math[display="block"]{margin:10px 0}
 <h2 id="grenzen">Limits</h2>
 <ul>
   <li>Unpacking only; there is no LZW encoder in the module (the probe encoder only serves the probe).</li>
-  <li>Codes at most 12 bits wide (4096 entries), as in all three formats.</li>
+  <li>Codes at most 12 bits wide (4096 entries), as in all three formats; Unix compress reads up to 16 bits.</li>
   <li>A given maximum length (<code>hoechstens</code>, often from a TIFF or PDF header) is checked against the <a href="index.html#grenze">decompression limit</a>; without it the output grows along.</li>
   <li>The core does not check the output for plausibility; a wrongly chosen setting gives a valid but meaningless stream or an early <code>UNGUELTIG</code>.</li>
 </ul>
 
 <h2 id="quellen">Sources</h2>
-<p>Full citations are in the module's <a href="referenzen.html">references</a>: <a href="referenzen.html#R18">R18</a>, <a href="referenzen.html#R19">R19</a>, <a href="referenzen.html#R20">R20</a>.</p>
+<p>Full citations are in the module's <a href="referenzen.html">references</a>: <a href="referenzen.html#R18">R18</a>, <a href="referenzen.html#R19">R19</a>, <a href="referenzen.html#R20">R20</a>, <a href="referenzen.html#R34">R34</a>.</p>
 
 <footer>
 envisionz-framework-compress · Background to <a href="index.html#lzw">LZW for PDF, TIFF and GIF</a> · Probe: <code>Lzwprobe</code>

@@ -433,6 +433,17 @@ math[display="block"]{margin:10px 0}
 <figcaption>Das PDF-Beispiel: acht Codes ergeben -----A---B. Der erste Code 258 ist beim Lesen noch unbekannt; sein Eintrag ist das vorige Wort plus dessen erstes Zeichen.</figcaption>
 </figure>
 
+<h2 id="unixcompress">Unix compress (.Z)</h2>
+<p>Das älteste der LZW-Formate hat einen eigenen Leser, <code>UnixCompress</code>, weil es in vier Punkten von PDF, TIFF und GIF abweicht. Die Daten der Satellitennavigation kommen bis heute so gepackt an (Bahnen und Code-Bias der Jahre vor 2020).</p>
+<ul>
+  <li><b>Kopf aus drei Byte:</b> <code>1F 9D</code> und ein Byte mit der größten Breite <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>b</mi></mrow><mrow><mtext>max</mtext></mrow></msub></mrow><annotation encoding="application/x-tex">b_\text{max}</annotation></semantics></math> (9 bis 16) in den unteren fünf Bit und dem Blockmodus in Bit 7. Ohne Blockmodus gibt es keinen Löschcode, und Code 256 ist ein gewöhnlicher Eintrag.</li>
+  <li><b>Bis 16 Bit</b> statt 12, Bits niederwertig zuerst wie bei GIF.</li>
+  <li><b>Achtergruppen.</b> Der Schreiber gibt die Codes in Gruppen zu acht aus; wechselt die Breite oder kommt ein Löschcode, wird die angefangene Gruppe mit Füllbits aufgefüllt, bis <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>8</mn><mspace width="0.1667em"/><mi>w</mi></mrow><annotation encoding="application/x-tex">8\,w</annotation></semantics></math> Bit voll sind. Ein Leser, der das übergeht, liest ab dem ersten Breitenwechsel daneben.</li>
+  <li><b>Wann die Breite wächst.</b> Wie in den Referenzlesern (<code>ncompress</code>, <code>unlzw</code> aus gzip) wird gewechselt, sobald der nächste freie Platz über <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext>maxcode</mtext></mrow><annotation encoding="application/x-tex">\text{maxcode}</annotation></semantics></math> liegt, mit <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext>maxcode</mtext><mo>=</mo><msup><mrow><mn>2</mn></mrow><mrow><mi>w</mi></mrow></msup><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\text{maxcode} = 2^w - 1</annotation></semantics></math>, auf der größten Breite <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mn>2</mn></mrow><mrow><msub><mrow><mi>b</mi></mrow><mrow><mtext>max</mtext></mrow></msub></mrow></msup></mrow><annotation encoding="application/x-tex">2^{b_\text{max}}</annotation></semantics></math>. Angelegt wird nur, solange der freie Platz unter <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mn>2</mn></mrow><mrow><msub><mrow><mi>b</mi></mrow><mrow><mtext>max</mtext></mrow></msub></mrow></msup></mrow><annotation encoding="application/x-tex">2^{b_\text{max}}</annotation></semantics></math> liegt.</li>
+</ul>
+<p>Die letzte Regel hat eine Eigenheit, die erst an der kleinsten Breite sichtbar wird: bei <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>b</mi></mrow><mrow><mtext>max</mtext></mrow></msub><mo>=</mo><mn>9</mn></mrow><annotation encoding="application/x-tex">b_\text{max} = 9</annotation></semantics></math> wird <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext>maxcode</mtext></mrow><annotation encoding="application/x-tex">\text{maxcode}</annotation></semantics></math> nach dem ersten Wechsel <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mn>2</mn></mrow><mrow><mn>9</mn></mrow></msup><mo>=</mo><mn>512</mn></mrow><annotation encoding="application/x-tex">2^9 = 512</annotation></semantics></math>, der freie Platz erreicht 512 – und die Breite wächst auf 10 Bit, obwohl keine Einträge mehr hinzukommen. Ein Leser, der bei <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>b</mi></mrow><mrow><mtext>max</mtext></mrow></msub></mrow><annotation encoding="application/x-tex">b_\text{max}</annotation></semantics></math> stehen bleibt, liest ab dort 9-Bit-Codes und liefert Unsinn; gzip und ncompress lesen 10 Bit. Für <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>b</mi></mrow><mrow><mtext>max</mtext></mrow></msub><mo>≥</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">b_\text{max} \ge 10</annotation></semantics></math> fällt der Unterschied nicht auf, weil der Löschcode vorher kommt oder die Breite schon die größte ist.</p>
+<p>Die Probe prüft das an einem von Hand gebauten Strom (256 Codes zu 9 Bit, danach zwei zu 10 Bit) und an Strömen aller Breiten 9 bis 16 mit und ohne Blockmodus aus einem eigenen Probenkodierer, die außerhalb der Probe zusätzlich mit <code>gzip -dc</code> gegengelesen wurden.</p>
+
 <h2 id="folgt">Was daraus folgt</h2>
 <p><b>Annahmen.</b> Schreiber und Leser beginnen mit demselben Wörterbuch aus den <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mn>2</mn></mrow><mrow><mi>b</mi></mrow></msup></mrow><annotation encoding="application/x-tex">2^b</annotation></semantics></math> Einzelzeichen und denselben Regeln für Breite und Löschcode; Codes sind höchstens 12 Bit breit.</p>
 <ul>
@@ -455,13 +466,13 @@ math[display="block"]{margin:10px 0}
 <h2 id="grenzen">Grenzen</h2>
 <ul>
   <li>Nur Entpacken; einen LZW-Packer gibt es im Modul nicht (der Probenkodierer dient nur der Probe).</li>
-  <li>Höchstens 12 Bit breite Codes (4096 Einträge), wie in allen drei Formaten.</li>
+  <li>Höchstens 12 Bit breite Codes (4096 Einträge), wie in allen drei Formaten; Unix compress liest bis 16 Bit.</li>
   <li>Eine vorgegebene Höchstlänge (<code>hoechstens</code>, oft aus einem TIFF- oder PDF-Kopf) wird gegen die <a href="index.html#grenze">Entpackgrenze</a> geprüft; ohne sie wächst die Ausgabe mit.</li>
   <li>Der Kern prüft keine Plausibilität der Ausgabe; eine falsch gewählte Einstellung ergibt einen gültigen, aber sinnlosen Strom oder ein frühes <code>UNGUELTIG</code>.</li>
 </ul>
 
 <h2 id="quellen">Quellen</h2>
-<p>Die vollständigen Angaben stehen in den <a href="referenzen.html">Referenzen</a> des Moduls: <a href="referenzen.html#R18">R18</a>, <a href="referenzen.html#R19">R19</a>, <a href="referenzen.html#R20">R20</a>.</p>
+<p>Die vollständigen Angaben stehen in den <a href="referenzen.html">Referenzen</a> des Moduls: <a href="referenzen.html#R18">R18</a>, <a href="referenzen.html#R19">R19</a>, <a href="referenzen.html#R20">R20</a>, <a href="referenzen.html#R34">R34</a>.</p>
 
 <footer>
 envisionz-framework-compress · Hintergrund zu <a href="index.html#lzw">LZW für PDF, TIFF und GIF</a> · Probe: <code>Lzwprobe</code>
