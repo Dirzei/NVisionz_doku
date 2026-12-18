@@ -142,6 +142,8 @@ math[display="block"]{margin:10px 0}
 <nav class="leiste">
 <a class="marke" href="../index.html">N-Visionz</a>
 <div class="suche"><input type="search" placeholder="Suchen …" aria-label="Suche" data-index="../../suche_de.js" data-wurzel="../../" data-leer="Nichts gefunden."><div class="treffer"></div></div>
+<div class="gruppe">Allgemeines</div>
+<a class="eintrag" href="../algorithmen/index.html">Algorithmenverzeichnis</a>
 <div class="gruppe">Rahmen der Anwendungen</div>
 <a class="eintrag" href="../api/index.html">framework-api</a>
 <a class="eintrag" href="../core/index.html">framework-core</a>
@@ -367,9 +369,16 @@ jmin(a, b):  ebenso, mit (signbit(a) ? a : b) und (a ≤ b ? a : b)</pre>
 <h2 id="division">Vierte Freiheit: Division und Wurzel</h2>
 <p>OpenCL verlangt für double eine korrekt gerundete Division und Wurzel. Bei Vulkan hängt die Genauigkeit von <code>OpFDiv</code>
 und der Wurzel aus GLSL.std.450 am Treiber; das Framework verlässt sich deshalb nicht darauf, sondern misst. Auf der CPU-Nachbildung von Vulkan sind beide korrekt
-gerundet – dort verlangt die <code>Uebersetzerprobe</code> (CL-04) Bitgleichheit; auf einer Karte meldet sie die größte Abweichung in
-ULP und lässt höchstens 4 zu. Deshalb prüfen die Proben des CFD-Schritts über Vulkan auf einer Karte gegen eine Toleranz, auf der
-Nachbildung bitgleich.</p>
+gerundet – dort verlangt die <code>Uebersetzerprobe</code> Bitgleichheit. Auf einer Karte lässt sie für Division und Wurzel in double
+höchstens 3 ULP neben dem genau gerundeten Ergebnis zu, für alle anderen double-Operationen (<code>+ − *</code>, <code>fmin</code>,
+<code>fmax</code>, <code>fabs</code>, Umwandlungen) verlangt sie Bitgleichheit, weil die Norm sie genau gerundet zusagt. Die Grenze kommt aus
+der Tafel der Norm für 32 Bit, gelesen in double-ULP: 2,5 ULP für die Division, rund 3 für die Wurzel, dazu ein halbes ULP Rundung auf
+der Seite von Java. Gemessen haben beide geprüften Karten 0 ULP.</p>
+<p><b>Vulkan rechnet deshalb nicht zugesagt bitgleich zu OpenCL.</b> Der CFD-Schritt lag auf einer integrierten Karte trotzdem um
+<math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2,3</mn><mo>⋅</mo><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>15</mn></mrow></msup></mrow><annotation encoding="application/x-tex">2{,}3 \cdot 10^{-15}</annotation></semantics></math> (bezogen) neben der CPU, OpenCL dort um <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2,5</mn><mo>⋅</mo><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>15</mn></mrow></msup></mrow><annotation encoding="application/x-tex">2{,}5 \cdot 10^{-15}</annotation></semantics></math>; die Proben des CFD-Schritts über Vulkan prüfen auf einer
+Karte gegen eine Toleranz, auf der Nachbildung bitgleich. Wer Bitgleichheit zur CPU braucht, nimmt OpenCL – die Restaurierung tut das.
+Eine Division über eine Newton-Stufe mit <code>fma</code> wäre auch unter Vulkan genau gerundet, kostet den Schritt zweiter Ordnung aber
+rund ein Drittel mehr Zeit; sie ist deshalb nicht eingebaut.</p>
 <p>Auch Ganzzahlen sind unter Vulkan nicht von selbst wie in C (seit 2026-11-22, VU10): <code>OpSRem</code> mit einem negativen
 Operanden ist ohne <code>maintenance8</code> „poison“, und <code>PackHalf2x16</code> rundet in einer Richtung, die der Treiber wählt. Auf
 einer eigenständigen Karte war beides sichtbar falsch. Der Übersetzer rechnet Teilen, Rest und die Umwandlung nach f16 deshalb selbst aus Befehlen,

@@ -142,6 +142,8 @@ math[display="block"]{margin:10px 0}
 <nav class="leiste">
 <a class="marke" href="../index.html">N-Visionz</a>
 <div class="suche"><input type="search" placeholder="Search …" aria-label="Search" data-index="../../suche_en.js" data-wurzel="../../" data-leer="Nothing found."><div class="treffer"></div></div>
+<div class="gruppe">General</div>
+<a class="eintrag" href="../algorithmen/index.html">Algorithmenverzeichnis</a>
 <div class="gruppe">Application framework</div>
 <a class="eintrag" href="../api/index.html">framework-api</a>
 <a class="eintrag" href="../core/index.html">framework-core</a>
@@ -367,9 +369,16 @@ jmin(a, b):  likewise, with (signbit(a) ? a : b) and (a ≤ b ? a : b)</pre>
 <h2 id="division">Fourth freedom: division and square root</h2>
 <p>OpenCL requires a correctly rounded division and square root for double. With Vulkan the accuracy of <code>OpFDiv</code> and of the square
 root from GLSL.std.450 is up to the driver; the framework therefore does not rely on it but measures. On the CPU emulation of Vulkan both are
-correctly rounded – there the <code>Uebersetzerprobe</code> (CL-04) demands bit-identical results; on a card it reports the largest deviation
-in ULP and allows at most 4. That is why the probes of the CFD step via Vulkan check against a tolerance on a card and bit-identically on the
-emulation.</p>
+correctly rounded – there the <code>Uebersetzerprobe</code> demands bit-identical results. On a card it allows at most 3 ULP next to the
+correctly rounded result for division and square root in double; for all other double operations (<code>+ − *</code>, <code>fmin</code>,
+<code>fmax</code>, <code>fabs</code>, conversions) it demands bit-identical results, because the specification promises them correctly rounded.
+The limit comes from the specification's table for 32 bits, read as double ULP: 2.5 ULP for division, about 3 for the square root, plus half
+an ULP of rounding on Java's side. Both cards tested measured 0 ULP.</p>
+<p><b>Vulkan is therefore not guaranteed to compute bit-identically to OpenCL.</b> On an integrated card the CFD step was nevertheless
+<math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.3</mn><mo>⋅</mo><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>15</mn></mrow></msup></mrow><annotation encoding="application/x-tex">2.3 \cdot 10^{-15}</annotation></semantics></math> (relative) away from the CPU, OpenCL <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.5</mn><mo>⋅</mo><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>15</mn></mrow></msup></mrow><annotation encoding="application/x-tex">2.5 \cdot 10^{-15}</annotation></semantics></math>; the probes of the CFD step via Vulkan check against a
+tolerance on a card and bit-identically on the emulation. Whoever needs bit-identical results to the CPU uses OpenCL – the restoration does.
+A division through one Newton step with <code>fma</code> would be correctly rounded under Vulkan as well, but costs the second-order step
+about a third more time; it is therefore not built in.</p>
 <p>Integers, too, do not behave as in C by themselves under Vulkan (since 2026-11-22, VU10): without <code>maintenance8</code>,
 <code>OpSRem</code> with a negative operand is “poison”, and <code>PackHalf2x16</code> rounds in a direction the driver chooses. On a
 discrete card both were visibly wrong. The translator therefore computes division, remainder and the conversion to f16 itself from
