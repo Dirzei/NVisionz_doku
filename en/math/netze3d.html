@@ -264,6 +264,7 @@ math[display="block"]{margin:10px 0}
 <a class="eintrag" href="../autograd/index.html">framework-autograd</a>
 <a class="eintrag" href="../neural/index.html">framework-neural</a>
 <a class="eintrag" href="../evolve/index.html">framework-evolve</a>
+<a class="eintrag" href="../grammatik/index.html">framework-grammatik</a>
 </div>
 <div class="gruppe" data-gruppe="7">Sound, image, video</div>
 <div class="gruppenliste" data-gruppe="7">
@@ -347,7 +348,7 @@ math[display="block"]{margin:10px 0}
 <header class="titel">
   <div class="modul">envisionz-framework-math · envisionz.math.tri</div>
   <h1>Meshes and Surfaces in 3D – Background</h1>
-  <p class="unter">The mathematics behind <code>DelaunayTet</code>, <code>StructuredTets</code>, <code>IsoSurface3D</code>, <code>AxisSlice3D</code>, <code>HullSurface3D</code> and <code>ContourBand3D</code>: how points with a field value become a tetrahedral mesh, and how iso-surfaces, cutting planes and colour bands are obtained from it.</p>
+  <p class="unter">The mathematics behind <code>DelaunayTet</code>, <code>StructuredTets</code>, <code>IsoSurface3D</code>, <code>MarchingCubes</code>, <code>AxisSlice3D</code>, <code>HullSurface3D</code> and <code>ContourBand3D</code>: how points with a field value become a tetrahedral mesh, and how iso-surfaces, cutting planes and colour bands are obtained from it.</p>
 </header>
 
 <h2 id="tet">Tetrahedra as building blocks</h2>
@@ -439,6 +440,34 @@ math[display="block"]{margin:10px 0}
 <p class="quelle">Source: <code>envisionz-framework-math/src/envisionz/math/tri/IsoSurface3D.java</code>. A triangle is output as <code>[x0,y0,z0, x1,y1,z1, x2,y2,z2]</code>; <code>levels(min, max, n)</code> returns <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi></mrow><annotation encoding="application/x-tex">n</annotation></semantics></math> equally spaced levels in the open interval: <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>c</mi></mrow><mrow><mi>k</mi></mrow></msub><mo>=</mo><msub><mrow><mi>f</mi></mrow><mrow><mi>min</mi><mo>⁡</mo></mrow></msub><mo>+</mo><mo stretchy="false">(</mo><mi>k</mi><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo><mspace width="0.1667em"/><mstyle displaystyle="true"><mfrac><mrow><msub><mrow><mi>f</mi></mrow><mrow><mi>max</mi><mo>⁡</mo></mrow></msub><mo>−</mo><msub><mrow><mi>f</mi></mrow><mrow><mi>min</mi><mo>⁡</mo></mrow></msub></mrow><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></mfrac></mstyle></mrow><annotation encoding="application/x-tex">c_k = f_{\min} + (k+1)\,\dfrac{f_{\max}-f_{\min}}{n+1}</annotation></semantics></math>, for <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>f</mi></mrow><mrow><mi>min</mi><mo>⁡</mo></mrow></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">f_{\min}=0</annotation></semantics></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>f</mi></mrow><mrow><mi>max</mi><mo>⁡</mo></mrow></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">f_{\max}=1</annotation></semantics></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>=</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">n=3</annotation></semantics></math> that is 0.25, 0.5 and 0.75.</p>
 <div class="hinweis"><b>Decision in the framework:</b> Inside means strictly greater than the level; a corner exactly on it counts as outside. Without that, a level exactly at the minimum produces triangles whose three corners coincide at the minimum point – such surfaces without area are discarded, the bound being relative to the longest edge so that rounding in <code>a + (b − a)</code> does not count. The intersection points are limited to <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mo>∈</mo><mo stretchy="false">[</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">t \in [0,1]</annotation></semantics></math>; for <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>f</mi></mrow><mrow><mi>b</mi></mrow></msub><mo>=</mo><msub><mrow><mi>f</mi></mrow><mrow><mi>a</mi></mrow></msub></mrow><annotation encoding="application/x-tex">f_b = f_a</annotation></semantics></math> (absolute difference below <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>300</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-300}</annotation></semantics></math>) <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mo>=</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">t = 0.5</annotation></semantics></math> holds.</div>
 
+<h2 id="wuerfel">Iso-surfaces by marching cubes</h2>
+<p>If the values lie on a regular grid, no tetrahedral mesh is needed: <code>MarchingCubes</code> works cube by cube (Lorensen and Cline 1987). Here a corner is inside if <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo>&lt;</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">f &lt; c</annotation></semantics></math>. Every grid edge with a sign change carries one intersection point, interpolated linearly as above; neighbouring cubes share it, so the surface has no duplicate points. Instead of a table of 256 corner configurations the framework builds each case from the six faces: on a face a segment joins the point where the boundary walk enters the inside to the point where it leaves. The segments of a cube close into rings, and each ring is split into triangles around its centroid. The triangles are oriented so that their normal points to larger values.</p>
+<p>A face is ambiguous if its diagonally opposite corners are classified alike: four intersection points can be paired in two ways. The original table decided this per cube, and two neighbours could decide the same face differently – the surface got cracks. The asymptotic decider (Nielson and Hamann 1991) takes the value of the bilinear interpolant on the face at its saddle point,</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mrow><mi>f</mi></mrow><mrow><mi>s</mi></mrow></msub><mo>=</mo><mfrac><mrow><msub><mrow><mi>f</mi></mrow><mrow><mn>0</mn></mrow></msub><msub><mrow><mi>f</mi></mrow><mrow><mn>2</mn></mrow></msub><mo>−</mo><msub><mrow><mi>f</mi></mrow><mrow><mn>1</mn></mrow></msub><msub><mrow><mi>f</mi></mrow><mrow><mn>3</mn></mrow></msub></mrow><mrow><msub><mrow><mi>f</mi></mrow><mrow><mn>0</mn></mrow></msub><mo>+</mo><msub><mrow><mi>f</mi></mrow><mrow><mn>2</mn></mrow></msub><mo>−</mo><msub><mrow><mi>f</mi></mrow><mrow><mn>1</mn></mrow></msub><mo>−</mo><msub><mrow><mi>f</mi></mrow><mrow><mn>3</mn></mrow></msub></mrow></mfrac><mo>,</mo></mrow><annotation encoding="application/x-tex">f_s = \frac{f_0 f_2 - f_1 f_3}{f_0 + f_2 - f_1 - f_3},</annotation></semantics></math></p>
+<p>with the corners <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>f</mi></mrow><mrow><mn>0</mn></mrow></msub><mo>,</mo><msub><mrow><mi>f</mi></mrow><mrow><mn>1</mn></mrow></msub><mo>,</mo><msub><mrow><mi>f</mi></mrow><mrow><mn>2</mn></mrow></msub><mo>,</mo><msub><mrow><mi>f</mi></mrow><mrow><mn>3</mn></mrow></msub></mrow><annotation encoding="application/x-tex">f_0, f_1, f_2, f_3</annotation></semantics></math> in order around the face. If <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>f</mi></mrow><mrow><mi>s</mi></mrow></msub></mrow><annotation encoding="application/x-tex">f_s</annotation></semantics></math> is inside (<math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>f</mi></mrow><mrow><mi>s</mi></mrow></msub><mo>&lt;</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">f_s &lt; c</annotation></semantics></math>), the two inside corners are connected across the face; otherwise they are cut off separately. Since both neighbours see the same four values, they decide alike.</p>
+
+<figure>
+<svg viewBox="0 0 560 200" width="560" font-family="sans-serif" font-size="13">
+  <text x="10" y="18" fill="#5b6475">saddle outside: separated</text>
+  <rect x="40" y="40" width="120" height="120" fill="#e8f0f6" stroke="#5b6475"/>
+  <circle cx="40" cy="160" r="6" fill="#1f5f8b"/><circle cx="160" cy="40" r="6" fill="#1f5f8b"/>
+  <circle cx="160" cy="160" r="6" fill="#fff" stroke="#5b6475"/><circle cx="40" cy="40" r="6" fill="#fff" stroke="#5b6475"/>
+  <line x1="40" y1="120" x2="80" y2="160" stroke="#9a6400" stroke-width="3"/>
+  <line x1="120" y1="40" x2="160" y2="80" stroke="#9a6400" stroke-width="3"/>
+  <text x="300" y="18" fill="#5b6475">saddle inside: connected</text>
+  <rect x="330" y="40" width="120" height="120" fill="#e8f0f6" stroke="#5b6475"/>
+  <circle cx="330" cy="160" r="6" fill="#1f5f8b"/><circle cx="450" cy="40" r="6" fill="#1f5f8b"/>
+  <circle cx="450" cy="160" r="6" fill="#fff" stroke="#5b6475"/><circle cx="330" cy="40" r="6" fill="#fff" stroke="#5b6475"/>
+  <line x1="330" y1="100" x2="390" y2="40" stroke="#9a6400" stroke-width="3"/>
+  <line x1="390" y1="160" x2="450" y2="100" stroke="#9a6400" stroke-width="3"/>
+  <circle cx="390" cy="100" r="3" fill="#1f5f8b"/><text x="398" y="104" fill="#1f5f8b">f_s</text>
+  <text x="40" y="188" fill="#5b6475">filled: inside (f &lt; c), hollow: outside, brown: cut line on the face</text>
+</svg>
+<figcaption>An ambiguous cube face. The sign of <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>f</mi></mrow><mrow><mi>s</mi></mrow></msub><mo>−</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">f_s - c</annotation></semantics></math> decides which pairing holds.</figcaption>
+</figure>
+
+<p>Inside the cube an ambiguity of the trilinear interpolant remains (a tunnel between opposite faces); it is not resolved. Against marching tetrahedra on the same values the method gives the same surface up to the discretisation error, with about half the triangles.</p>
+
 <h2 id="schnitt3">Cutting planes, hull and colour bands</h2>
 <ul>
   <li><b><code>AxisSlice3D</code></b> cuts the mesh at <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>x</mi></mrow><mrow><mtext>axis</mtext></mrow></msub><mo>=</mo><mi>w</mi></mrow><annotation encoding="application/x-tex">x_{\text{axis}} = w</annotation></semantics></math> by the same pattern, only here the scalar is the coordinate itself: position <b>and</b> <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi></mrow><annotation encoding="application/x-tex">f</annotation></semantics></math> are interpolated linearly on the edges, and the output carries <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi></mrow><annotation encoding="application/x-tex">f</annotation></semantics></math> per corner so that the cut surface can go straight through <code>ContourBand3D</code>. If the plane lies exactly on the largest coordinate, a corner on it counts as inside, so that both boundary planes yield a cut (otherwise the lower would give the full cross-section and the upper nothing). <code>slice2D</code> re-triangulates the cut points in the plane (Delaunay); this smooths frayed outer edges but fills the indentations of strongly concave cross-sections.</li>
@@ -452,6 +481,7 @@ math[display="block"]{margin:10px 0}
   <li><b><code>Tetraederprobe</code></b> (81 checks): point count, raw values in the output, volume equals hull (box exactly, scatter cloud with an independently computed hull), positive orientation, adjacency, empty circumsphere in the normalised space, the same tetrahedra and the same sliver rate at 1:1:1 to 50000:1.5:0.001, duplicates per axis, 300 integer grids.</li>
   <li><b><code>Strukturtetraederprobe</code></b> (38 checks): conformity over the boundary faces of the index box, exact volume on sheared integer grids, points, wedge and ring segment against Delaunay. The conformity check is built so that a split with mismatched face diagonals – such as the five-tetrahedron split without the chessboard pattern – would show up as inner faces with only one tetrahedron.</li>
   <li><b><code>Geometrieprobe</code></b>: the tetrahedra of a cube grid fill the cube exactly, the hull has its surface area and Euler characteristic 2; signs of the predicates against integer and <code>BigDecimal</code> computation; band surfaces recomputed by hand.</li>
+  <li><b><code>MarchingCubesprobe</code></b> (15 checks): sphere and torus closed with Euler characteristic 2 and 0, area and volume against the closed forms with order 2; plane exact; ellipsoid against marching tetrahedra; ambiguous faces by hand and between two cubes; 20 random fields with 956 ambiguous faces closed with and without the decider.</li>
 </ul>
 
 <h2 id="grenzen3">Limits</h2>
@@ -459,11 +489,15 @@ math[display="block"]{margin:10px 0}
   <li>Delaunay in 3D guarantees no minimum angle; 5 % almost flat tetrahedra at scattered points are normal. A tetrahedron of the Kuhn split, by contrast, always has the shape of the cell.</li>
   <li>A cell grid without known indices is not read off in 3D; Delaunay remains, and with it the convex hull.</li>
   <li>The iso-surface is piecewise planar and is only as accurate as the linear interpolation in the tetrahedron; a strongly curved field needs a fine mesh.</li>
+  <li><code>MarchingCubes</code> needs a regular grid with a fixed spacing per direction and does not resolve the ambiguity inside the cube.</li>
   <li>Cells with NaN corner values are missing from the surface.</li>
 </ul>
 
+<h2 id="quellen3">Sources</h2>
+<p>Full citations are in the module's <a href="referenzen.html">references</a>: <a href="referenzen.html#R165">R165</a> (marching cubes), <a href="referenzen.html#R166">R166</a> (asymptotic decider).</p>
+
 <footer>
-envisionz-framework-math · Background to <a href="index.html#drei">Meshes and surfaces in 3D</a> · Tests: <code>Tetraederprobe</code>, <code>Strukturtetraederprobe</code>, <code>Geometrieprobe</code>
+envisionz-framework-math · Background to <a href="index.html#drei">Meshes and surfaces in 3D</a> · Tests: <code>Tetraederprobe</code>, <code>Strukturtetraederprobe</code>, <code>Geometrieprobe</code>, <code>MarchingCubesprobe</code>
 </footer>
 </div>
 </main>
