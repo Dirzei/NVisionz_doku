@@ -172,7 +172,22 @@
     });
   }
 
-  var demos = {fft: fft, spline: spline, ztest: ztest};
+  // ---- Wissensatlas (WA6, 2026-12-20): die Wolke steht mit ihren Daten in atlas.js (erzeugt von
+  // _erzeuger/atlas/Atlasseiten.java) und wird erst hier nachgeladen; schlägt das fehl, bleibt das Standbild.
+  function atlas(div) {
+    var bild = div.querySelector('img');
+    var eigen = document.querySelector('script[src$="demos.js"]');
+    if (!eigen) { if (bild) { bild.style.display = ''; } return; }
+    var s = document.createElement('script');
+    s.src = eigen.getAttribute('src').replace(/demos\.js$/, 'atlas.js');
+    s.onload = function () {
+      if (window.ATLAS_START) { window.ATLAS_START(div, DE); } else if (bild) { bild.style.display = ''; }
+    };
+    s.onerror = function () { if (bild) { bild.style.display = ''; } };
+    document.head.appendChild(s);
+  }
+
+  var demos = {fft: fft, spline: spline, ztest: ztest, atlas: atlas};
   document.querySelectorAll('div.demo[data-demo]').forEach(function (d) {
     var f = demos[d.getAttribute('data-demo')];
     if (!f || !document.createElement('canvas').getContext) { return; }
