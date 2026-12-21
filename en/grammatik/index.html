@@ -220,6 +220,11 @@ math[display="block"]{margin:10px 0}
 <a class="rubrik" href="#wortgrenzen">Word boundaries without a tokenizer</a>
 <a class="rubrik" href="#erzeugen">Generating sentences</a>
 <a class="rubrik" href="#einrueckung">Indentation as a pre-stage</a>
+<a class="rubrik" href="#kern">One core language, many surfaces</a>
+<a class="rubrik" href="#oberflaechen">Surfaces from a template</a>
+<a class="rubrik" href="#erfunden">Invented languages</a>
+<a class="rubrik" href="#uebungen">Exercises with a checker</a>
+<a class="rubrik" href="#wirklich">Java and NFML as surfaces</a>
 <a class="rubrik" href="#geprueft">How it is tested</a>
 </div>
 </div>
@@ -307,7 +312,9 @@ math[display="block"]{margin:10px 0}
   <h1>Reading, checking and parsing grammars, generating sentences</h1>
   <p class="unter">Feature overview for the presentation of the N-Visionz framework, as of 20 Dec 2026. A grammar kernel
   without third-party libraries: read and check grammars in EBNF, parse any context-free language with Earley's method,
-  detect ambiguity, report the first error with position and expectation, generate sentences and near-miss sentences. It is
+  detect ambiguity, report the first error with position and expectation, generate sentences and near-miss sentences. On
+  top, a small core language with a reference interpreter and notations made from a template, invented ones included, and
+  exercises with a checker from which a learning corpus is built. It is
   the basis on which N-Visionz is to learn programming languages from their grammars.</p>
 </header>
 
@@ -315,8 +322,10 @@ math[display="block"]{margin:10px 0}
   <div class="zahl"><b>2</b><span>notations: W3C EBNF and classic BNF, also mixed</span></div>
   <div class="zahl"><b>any</b><span>context-free grammar, including left-recursive and ambiguous ones</span></div>
   <div class="zahl"><b>0</b><span>dependencies, plain JDK</span></div>
-  <div class="zahl"><b>14</b><span>checks, among them all 8191 words of the bracket language up to length 12</span></div>
-  <div class="zahl"><b>20</b><span>mutation tests, all red</span></div>
+  <div class="zahl"><b>16</b><span>kinds of exercise in five stages, each with a mechanical checker</span></div>
+  <div class="zahl"><b>6</b><span>surfaces of the core language, plus any number of invented ones</span></div>
+  <div class="zahl"><b>46</b><span>checks, among them all 8191 words of the bracket language up to length 12</span></div>
+  <div class="zahl"><b>68</b><span>mutation tests, all red</span></div>
 </div>
 
 <h2 id="worum">What it is about</h2>
@@ -328,7 +337,8 @@ error position as feedback.</p>
 <h2 id="schreibweise">Notation</h2>
 <p>The W3C notation is read (<code>Name ::= expression</code>) with choice <code>|</code>, sequence, <code>?</code>,
 <code>*</code>, <code>+</code>, parentheses, strings, character classes such as <code>[a-z]</code> or <code>[^"]</code>,
-single characters <code>#x9</code> and the difference <code>A - B</code> of two character sets; also classic BNF with
+single characters <code>#x9</code> and the difference <code>A - B</code> of two character sets or of a word rule and single
+words (see <a href="#oberflaechen">surfaces</a>); also classic BNF with
 <code>&lt;name&gt; ::=</code>. A name on the left several times means its right-hand sides are alternatives.</p>
 <p>Rules whose name consists of capital letters only (<code>ZAHL</code>, <code>NAME</code>) are <b>word rules</b>: no white
 space inside, and a single leaf in the tree. White space may precede every other word; a rule <code>LEERRAUM</code> says what
@@ -432,6 +442,149 @@ Python's tokenizer: a stack of indentation depths, a tab jumps to the next multi
 "in" character, every level left an "out" character, and a depth that is not on the stack is an error. Blank and comment
 lines do not count; lines join inside open brackets.</p>
 
+<h2 id="kern">One core language, many surfaces</h2>
+<p>Learning programming languages from their grammars needs programs with a fixed meaning, in many notations. The kernel
+therefore defines a small language without a syntax of its own, as a tree only: integers of any length, truth values,
+strings, arrays and records; assignment, output, branching, loops with a condition and with a counter, functions with
+return. Level K1 gets by with numbers, truth values and strings; level K2 adds functions, arrays and records.</p>
+<p>What a program means is fixed by a <b>reference interpreter</b>; every surface is measured against it. Values are
+copied, not shared: after <code>b = a</code> and <code>b[0] = 9</code>, <code>a</code> is unchanged. A variable lives in the
+block where it is first assigned, and a function sees only its parameters and its own variables. <code>and</code> and
+<code>or</code> evaluate the right side only when needed. Division and remainder round down, the remainder takes the sign
+of the divisor:</p>
+  <math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>a</mi><mspace width="0.1667em"/><mi>div</mi><mo>⁡</mo><mspace width="0.1667em"/><mi>b</mi><mo>=</mo><mrow><mo fence="true" stretchy="true">⌊</mo><mfrac><mrow><mi>a</mi></mrow><mrow><mi>b</mi></mrow></mfrac><mo fence="true" stretchy="true">⌋</mo></mrow><mo>,</mo><mspace width="2em"/><mi>a</mi><mo>mod</mo><mi>b</mi><mo>=</mo><mi>a</mi><mo>−</mo><mi>b</mi><mrow><mo fence="true" stretchy="true">⌊</mo><mfrac><mrow><mi>a</mi></mrow><mrow><mi>b</mi></mrow></mfrac><mo fence="true" stretchy="true">⌋</mo></mrow><mo>.</mo></mrow><annotation encoding="application/x-tex">a \operatorname{div} b = \left\lfloor \frac{a}{b} \right\rfloor, \qquad a \bmod b = a - b \left\lfloor \frac{a}{b} \right\rfloor .</annotation></semantics></math>
+<p>The interpreter records a <b>trace</b>: one step per executed statement with the variables it changed, one per tested
+condition and one per pass of a counting loop. Run-time errors give their kind and the statement where they occurred:
+division by zero, unknown name, index out of range, wrong kind of value, wrong number of arguments. Limits on steps, call
+depth and size of values catch endless loops and runaway recursion.</p>
+
+<h2 id="oberflaechen">Surfaces from a template</h2>
+<p>A surface is one notation of the core language: its grammar in EBNF, a printer from tree to text and a reader from text to
+tree via the Earley parser. A template describes it in a few items: words and symbols of the operators, position of the
+operators, kind of blocks and one pattern per statement. From it come five imitated families and the parenthesised form.
+The same program in four of them:</p>
+<figure>
+<svg viewBox="0 0 640 250" width="640" font-family="monospace" font-size="11">
+  <rect x="5" y="5" width="305" height="115" rx="6" fill="#e8f0f6" stroke="#c9d1dc"/>
+  <rect x="330" y="5" width="305" height="115" rx="6" fill="#e8f0f6" stroke="#c9d1dc"/>
+  <rect x="5" y="130" width="305" height="115" rx="6" fill="#e8f0f6" stroke="#c9d1dc"/>
+  <rect x="330" y="130" width="305" height="115" rx="6" fill="#e8f0f6" stroke="#c9d1dc"/>
+  <g font-family="sans-serif" font-size="11" fill="#9a6400" font-weight="600">
+    <text x="300" y="20" text-anchor="end">parenthesised</text>
+    <text x="625" y="20" text-anchor="end">pseudocode</text>
+    <text x="300" y="145" text-anchor="end">Python-like</text>
+    <text x="625" y="145" text-anchor="end">invented, postfix</text>
+  </g>
+  <g fill="#1f5f8b">
+    <text x="15" y="22">(set a 1071)</text><text x="15" y="36">(set b 462)</text><text x="15" y="50">(while (!= b 0)</text>
+    <text x="15" y="64">    (set t (mod a b))</text><text x="15" y="78">    (set a b)</text><text x="15" y="92">    (set b t))</text>
+    <text x="15" y="106">(print a)</text>
+    <text x="340" y="22">set a to 1071</text><text x="340" y="36">set b to 462</text><text x="340" y="50">while b ≠ 0 repeat</text>
+    <text x="340" y="64">    set t to a mod b</text><text x="340" y="78">    set a to b</text><text x="340" y="92">    set b to t</text>
+    <text x="340" y="106">end … print a</text>
+    <text x="15" y="147">a = 1071</text><text x="15" y="161">b = 462</text><text x="15" y="175">while b != 0:</text>
+    <text x="15" y="189">    t = a % b</text><text x="15" y="203">    a = b</text><text x="15" y="217">    b = t</text>
+    <text x="15" y="231">print(a)</text>
+    <text x="340" y="147">1071 mapi a;</text><text x="340" y="161">462 mapi b;</text><text x="340" y="175">kama b 0 tozo fekavu</text>
+    <text x="340" y="189">    a b % mapi t;</text><text x="340" y="203">    b mapi a;</text><text x="340" y="217">    t mapi b;</text>
+    <text x="340" y="231">vuze … rurune a;</text>
+  </g>
+</svg>
+<figcaption>One tree, four texts: the greatest common divisor of 1071 and 462 (output 21, 16 steps in the trace). Bottom
+right a randomly invented language with postfix operators and blocks up to a closing word.</figcaption>
+</figure>
+<p>The printer sets only the parentheses needed. Every operator has a rank <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi></mrow><annotation encoding="application/x-tex">r</annotation></semantics></math> (or 1, and 2, not 3, comparisons 4,
+addition 5, multiplication 6, sign 7, everything else 8). A subexpression <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi></mrow><annotation encoding="application/x-tex">T</annotation></semantics></math> under a binary operator of rank <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi></mrow><annotation encoding="application/x-tex">r</annotation></semantics></math> gets
+parentheses if</p>
+  $$\operatorname{rank}(T) < m, \qquad m_{\mathrm{left}} = \begin{cases} r + 1 & \text{comparison} \\ r & \text{otherwise} \end{cases}, \qquad m_{\mathrm{right}} = r + 1 .$$
+<p>On the left, subtraction thus binds without parentheses (<math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>−</mo><mi>b</mi><mo>−</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">a - b - c</annotation></semantics></math>), on the right it does not (<math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>−</mo><mo stretchy="false">(</mo><mi>b</mi><mo>−</mo><mi>c</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">a - (b - c)</annotation></semantics></math>);
+comparisons cannot be chained. So for every valid program <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi></mrow><annotation encoding="application/x-tex">p</annotation></semantics></math>, reading the printed text gives <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi></mrow><annotation encoding="application/x-tex">p</annotation></semantics></math> again and the text
+parses in exactly one way, counted as above. The printer reports for each statement the line where it starts, for feedback
+on the text.</p>
+<p>So that keywords are not names, every surface grammar excludes them from the word rule:
+<code>NAME ::= ([a-z] [a-z0-9_]*) - ("wenn" | "dann" | …)</code>. Only the word itself is excluded, <code>wenner</code>
+stays a name. The exclusion stands as the whole right-hand side of a word rule; the generator does not produce it
+either.</p>
+
+<h2 id="erfunden">Invented languages</h2>
+<p>From a seed the template rolls a new language: keywords of two or three syllables, operators as symbols or words, all
+distinct, operators infix, prefix or postfix, blocks with brackets, up to a closing word or indented, and the order in the
+patterns (value before target, for instance). Same seed, same language. Since the language is new, it can only be read from
+its grammar; that is exactly what is to be practised.</p>
+<p>Without parentheses an expression of fixed arities is unambiguous when the number of parts is right: <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi></mrow><annotation encoding="application/x-tex">n</annotation></semantics></math> parts with
+<math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi></mrow><annotation encoding="application/x-tex">k</annotation></semantics></math> binary operators form an expression exactly when <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>=</mo><mi>k</mi><mo>+</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">n = k + 1</annotation></semantics></math>. There are two traps nevertheless: a symbol such as
+<code>&lt;=</code> could be read as <code>&lt;</code> and <code>=</code>, and <code>x [i] [j]</code> would be equally long
+in two ways with an array <code>[i]</code>. Languages without parentheses therefore use only single symbols or words as
+operators and write arrays as <code>#[…]</code>.</p>
+
+<h2 id="uebungen">Exercises with a checker</h2>
+<p>Grammar, core language and surfaces give rise to exercises from which a language model is to learn programming. Each
+exercise has a question, a model answer and a checker that accepts or rejects an answer mechanically. Same seed, same
+exercise; so exercises can be held back for a test set and rebuilt later together with their checker.</p>
+<table>
+  <tr><th>Group</th><th>Kinds of exercise</th><th>checked by</th></tr>
+  <tr><td>Grammar</td><td>does the sentence belong, parse, form a sentence, describe the language, precedence, ambiguity</td><td>the parser of the grammar</td></tr>
+  <tr><td>Meaning</td><td>run, trace step by step, find the first error, predict a value, fill a gap, write from a task</td><td>the reference interpreter</td></tr>
+  <tr><td>Translation</td><td>translate into another notation, do two programs do the same</td><td>the tree after reading back, or the output</td></tr>
+</table>
+<p>Fourteen kinds are spread over five stages: small grammars from ten families (three of them ambiguous), then precedence
+and programs of up to five lines, programs of up to twelve lines in four notations, functions, arrays and invented
+languages with their grammar in the text, and finally programs written from a task in words. The programs come from 26
+templates with placeholders (greatest common divisor, digit sum, Collatz sequence, array sum …) or are built at random and
+only kept if they run and print something. Where several answers are right — forming a sentence, filling a gap, writing a
+program — the checker tests the behaviour, not the text.</p>
+<pre><code>Question: Trace the program step by step: for each step the line and what changes.
+Notation: Python-like
+g = 45
+f = 46
+z = 36
+s = g
+if f &gt; s:
+    s = f
+if z &gt; s:
+    s = z
+print(s)
+Answer: line 1: g = 45
+line 2: f = 46
+line 3: z = 36
+line 4: s = 45
+line 5: condition true
+line 6: s = 46
+line 7: condition false
+line 9: output 46</code></pre>
+<p>If the grammar of an invented language is part of the question, then only the <em>excerpt</em> the program needs: the
+statements, operators and atoms that occur in it and the precedence levels between them. It reads every program the full
+grammar prints to the same tree, and it is always shorter — which matters for a model with a limited context. In addition
+there are 25 concept documents (variable, scope, recursion, derivation, ambiguity …) for the knowledge store, whose
+examples are printed and run when they are generated.</p>
+
+<h2 id="wirklich">Java and NFML as surfaces</h2>
+<p>Two real languages join as surfaces, each for a subset of the core language. A program lies in the subset, or the
+printer names the reason why not; only what the real tool understands the same way is printed.</p>
+<table>
+  <tr><th>Language</th><th>Subset</th><th>tested against</th></tr>
+  <tr><td>Java</td><td>complete program with methods before <code>main</code>; integers only (<code>long</code>), truth values only in conditions; division via <code>Math.floorDiv</code> and <code>Math.floorMod</code>, because the core language rounds down; the first assignment declares, no name hides another, a counting loop changes neither its variable nor its end</td><td>javac: compile, run, compare the output</td></tr>
+  <tr><td>NFML</td><td>programs without loops and functions as a system of equations: every assignment gets a new quantity (<code>X__1</code>, <code>X__2</code>, outputs <code>AUSGABE__1</code> …), a condition becomes a case distinction at run time in which both branches determine the same quantities; a condition compares two names or numbers</td><td>the solver of the equation parser: solve, compare the values of the output quantities</td></tr>
+</table>
+<pre><code>A__1 AS REAL (Value: 0, Lower: -1e12, Upper: 1e12);
+B__1 AS REAL (Value: 0, Lower: -1e12, Upper: 1e12);
+…
+A__1 = 7;
+B__1 = A__1 * 3;
+IF (B__1 &gt; 20) THEN
+   A__2 = A__1 + 1;
+   B__2 = B__1;
+ELSE
+   A__2 = A__1;
+   B__2 = 0;
+ENDIF
+AUSGABE__1 = B__2 - A__2;</code></pre>
+<p>Measured on 300 generated programs per language: 184 lay in the Java subset, and all 184 print the same under javac as
+the reference interpreter. Of 300 NFML programs (64 with a condition) the solver solves 299 with the same values; one does
+not converge, none differs. A tie in the condition (<math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>13</mn><mo>&lt;</mo><mo form="prefix" lspace="0" rspace="0">−</mo><mn>13</mn></mrow><annotation encoding="application/x-tex">-13 &lt; -13</annotation></semantics></math>) can end in the other branch within the tolerance; the
+generator avoids it. Both languages are also exercise kinds of stage 3: translate from a notation, back, or state the
+output.</p>
+
 <h2 id="geprueft">How it is tested</h2>
 <table>
   <tr><th>Check</th><th>Expected value</th></tr>
@@ -441,10 +594,21 @@ lines do not count; lines join inside open brackets.</p>
   <tr><td>Character classes</td><td>set predicates over the first 768 code points</td></tr>
   <tr><td>JSON and an NFML excerpt</td><td>valid and invalid texts with error position, two models from the gas turbine example</td></tr>
   <tr><td>Limits</td><td>10,001 characters left-recursive in about 0.2 s, 2000 brackets deep, length limit 2<sup>20</sup></td></tr>
+  <tr><td>Interpreter: factorial 0 to 25, greatest common divisor, sieve up to 60, division with signs</td><td>recomputed in Java</td></tr>
+  <tr><td>Trace, scopes, 14 run-time errors</td><td>counted by hand, kind and statement</td></tr>
+  <tr><td>240 round trips over the six named surfaces, 160 over 20 invented languages</td><td>same tree, printed back bit for bit, one parse</td></tr>
+  <tr><td>One program written by hand in all six surfaces, with blank lines and tabs</td><td>same tree, output 21</td></tr>
+  <tr><td>Exercises of all kinds and stages</td><td>every model answer passes its checker, empty, spoiled and foreign answers do not</td></tr>
+  <tr><td>Precedence exercises</td><td>own evaluator with multiplication before addition</td></tr>
+  <tr><td>Templates greatest common divisor, digit sum, Collatz sequence, factorial</td><td>recomputed in Java</td></tr>
+  <tr><td>180 round trips over the grammar excerpt</td><td>same tree as with the full grammar</td></tr>
+  <tr><td>Bracket languages of the exercises, all words up to length 8</td><td>height counter</td></tr>
+  <tr><td>Programs in the Java subset</td><td>compiled with javac and run, same output as the reference interpreter</td></tr>
+  <tr><td>300 programs in the NFML subset</td><td>own evaluator of the printed equations and the solver of the equation parser</td></tr>
 </table>
 
 <footer>
-envisionz-framework-grammatik · 12 source files in one package · plain JDK · test <code>envisionz.grammatik.Grammatikprobe</code> (14 checks) · 20 mutation tests
+envisionz-framework-grammatik · 34 source files in three packages · plain JDK · tests <code>envisionz.grammatik.Grammatikprobe</code> (15 checks), <code>envisionz.grammatik.kern.Kernprobe</code> (12) and <code>envisionz.grammatik.uebung.Uebungsprobe</code> (10) and <code>envisionz.grammatik.uebung.Ausschnittprobe</code> (9) · 68 mutation tests
 </footer>
 </div>
 </main>

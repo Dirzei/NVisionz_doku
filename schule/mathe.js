@@ -1486,6 +1486,11 @@ wasmImports.jsbody = {
 			return document.getElementById(id);
 		}catch( e ) {
 			conversion.handleJSError(e);}}).call(...args),
+	'_JsDom.textVon___JSObject_String' : (...args) => (function(e){
+		try{
+			return e.textContent || '';
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
 	'_JsDom.wertVon___JSObject_String' : (...args) => (function(e){
 		try{
 			return (e.value === undefined || e.value === null) ? '' : String(e.value);
