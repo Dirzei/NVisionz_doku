@@ -1451,6 +1451,16 @@ wasmImports.jsbody = {
 			e.addEventListener(art, (ev) => { let x = 0, y = 0; const m = (ev.clientX !== undefined && e.getScreenCTM) ? e.getScreenCTM() : null; if (m) { const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse()); x = p.x; y = p.y; } else if (ev.clientX !== undefined && e.getBoundingClientRect) { const r = e.getBoundingClientRect(); x = ev.clientX - r.left; y = ev.clientY - r.top; } if (art === 'pointerdown' && ev.pointerId !== undefined && e.setPointerCapture) { try { e.setPointerCapture(ev.pointerId); } catch (f) { } } const w = (e.value === undefined || e.value === null) ? '' : String(e.value); const vorher = globalThis.__envisionzEreignis; globalThis.__envisionzEreignis = [art, w, x, y, ev.key === undefined ? '' : String(ev.key)]; try { r.run(); } finally { globalThis.__envisionzEreignis = vorher; }});
 		}catch( e ) {
 			conversion.handleJSError(e);}}).call(...args),
+	'_JsDom.loescheTakt___I_V' : (...args) => (function(id){
+		try{
+			clearInterval(id);
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsDom.schluesselListe___String_String' : (...args) => (function(p){
+		try{
+			const l = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k !== null && k.startsWith(p) && k.indexOf('\n') < 0) l.push(k); } } catch (e) {} return l.join('\n');
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
 	'_JsDom.setzeAttr___JSObject_String_String_V' : (...args) => (function(e,n,v){
 		try{
 			e.setAttribute(n, v);
@@ -1459,6 +1469,11 @@ wasmImports.jsbody = {
 	'_JsDom.setzeStil___JSObject_String_String_V' : (...args) => (function(e,n,v){
 		try{
 			if (v === '') e.style.removeProperty(n); else e.style.setProperty(n, v);
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsDom.setzeTakt___I_Runnable_I' : (...args) => (function(ms,r){
+		try{
+			return setInterval(() => r.run(), ms);
 		}catch( e ) {
 			conversion.handleJSError(e);}}).call(...args),
 	'_JsDom.setzeText___JSObject_String_V' : (...args) => (function(e,t){
