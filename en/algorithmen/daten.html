@@ -307,7 +307,7 @@ math[display="block"]{margin:10px 0}
 <header class="titel">
   <div class="modul">Index of algorithms</div>
   <h1>Data, formats, compression, ciphers</h1>
-  <p class="unter">169 methods in 45 topics. The descriptions are kept in German.</p>
+  <p class="unter">170 methods in 45 topics. The descriptions are kept in German.</p>
 </header>
 
 <h2 id="kompression">Compression</h2>
@@ -455,6 +455,7 @@ math[display="block"]{margin:10px 0}
   <tr><td>SIGABA (unregelmaessige Walzenfortschaltung), Purple (Schrittschaltwerke), M-209 (Stiftraeder, Trommel mit 27 Stangen), Schluesselzusatz SZ40/42 (Nockenraeder)</td><td>framework-chiffre</td><td><code>Sigaba / Purple / M209 und Klasse des SZ40/42 .verschluessele</code></td><td>app-chiffre (Karte Verfahren); commandline-chiffre -op:ver / -op:ent -verfahren:sigaba/purple/m209 u. a.</td><td>Verfahrensprobe</td></tr>
   <tr><td>PDF-Entschluesselung Standard-Sicherheit R2 bis R6 (RC4 eigen, AES-128/256 ueber JDK, Schluessel aus MD5 bzw. SHA-256/Algorithmus 2.B)</td><td>framework-pdf</td><td><code>PdfEntschluesselung</code></td><td>PdfDocument.load; app-pdfdigitizer (PdfPasswortException)</td><td>Verschluesselungsprobe</td></tr>
   <tr><td>Öffentliche Schlüssel als Lehrfassung ohne Auffüllung: RSA mit Chinesischem Restsatz nach Garner, Signatur, Angriff nach Wiener, Faktorisierung nach Pollard-Rho (Brent); elliptische Kurven über Primkörpern mit Punktzahl, Ordnung und Diffie-Hellman</td><td>framework-chiffre</td><td><code>chiffre.oeffentlich.Rsa, Kurve</code></td><td>keine Nutzer außerhalb des Moduls</td><td>Oeffentlichprobe</td></tr>
+  <tr><td>AES als Lehrfassung nach FIPS 197: Körper GF(2⁸), berechnete S-Box, Schlüsselerweiterung 128/192/256 Bit, umgekehrte Chiffre, Betriebsarten ECB, CBC, CTR</td><td>framework-chiffre</td><td><code>chiffre.block.Aes</code></td><td>keine Nutzer außerhalb des Moduls</td><td>Aesprobe</td></tr>
 </table>
 
 <h2 id="kryptoanalyse">Cryptanalysis</h2>
@@ -504,7 +505,7 @@ math[display="block"]{margin:10px 0}
 <h2 id="tabellen">Tables</h2>
 <table>
   <tr><th>Method</th><th>Module</th><th>Entry</th><th>Used by</th><th>Test</th></tr>
-  <tr><td>CSV lesen nach RFC 4180 (Anfuehrung, mehrzeilige Felder, Trenner und Zeichensatz waehlbar) und schreiben mit Einheitenkopf</td><td>framework-data</td><td><code>CsvParser.parse / CsvWriter.write</code></td><td>app-charts, app-maps, app-stats, app-acft, app-neural, framework-swing; CsvWriter: app-hdf5reader CsvKarte</td><td>Einlesewegprobe, Anfuehrungsprobe</td></tr>
+  <tr><td>CSV lesen nach RFC 4180 (Anfuehrung, mehrzeilige Felder, Trenner und Zeichensatz waehlbar) und schreiben mit Einheitenkopf</td><td>framework-fileformats (CsvParser, seit 2026-12-22), framework-data (CsvWriter)</td><td><code>CsvParser.parse / CsvWriter.write</code></td><td>app-charts, app-maps, app-stats, app-acft, app-neural, framework-swing; CsvWriter: app-hdf5reader CsvKarte</td><td>Einlesewegprobe, Anfuehrungsprobe</td></tr>
   <tr><td>Spaltentyperkennung aus den ersten 100 Zeilen (Ganzzahl, Gleitkomma mit Punkt oder Komma, Zeitpunkt, Text)</td><td>framework-data</td><td><code>CsvTypeDetector.detect</code></td><td>app-acft, app-stats, framework-swing</td><td>Einlesewegprobe</td></tr>
 </table>
 
@@ -798,22 +799,75 @@ math[display="block"]{margin:10px 0}
     s.onload = weiter;
     document.head.appendChild(s);
   }
+  // GEAENDERT 2026-12-22 (IT7): BM25F ueber Titel (Gewicht 5) und Text, k1 1,2,
+  // b 0,75; ein Suchwort genuegt und steht fuer alle Woerter, die mit ihm beginnen,
+  // als ein Begriff (Haeufigkeit summiert, n = Seiten mit irgendeinem davon).
+  // Dieselbe Rechnung wie Suche.java in app-doku
+  // (envisionz.math.text.Bm25). Vorher: alle Woerter, Titel 10, Text 1.
+  var GRENZE = /[^\p{L}\p{N}_]+/u, IX = null;
+  // Woerterbuecher ohne Prototyp: ein Wort wie "constructor" traefe sonst eine geerbte Eigenschaft
+  function leer() { return Object.create(null); }
+  function zaehle(t, w, c) { t[w] = (t[w] || 0) + c; }
+  function baue() {
+    var S = window.SUCHE, n = S.length, sT = 0, sX = 0, ix = { n: n, t: [], x: [], lt: [], lx: [], seiten: leer() };
+    S.forEach(function (e, i) {
+      var t = leer(), x = leer(), a = 0, b = 0;
+      e[1].toLowerCase().split(GRENZE).forEach(function (w) {
+        if (w.length >= 3) { zaehle(t, w, 1); a++; }
+      });
+      e[3].split(' ').forEach(function (z) {
+        if (!z) { return; }
+        var k = z.lastIndexOf(':'), r = z.slice(k + 1), w = z, c = 1;
+        if (k > 0 && /^[0-9]{1,7}$/.test(r) && +r >= 1) { w = z.slice(0, k); c = +r; }
+        zaehle(x, w, c); b += c;
+      });
+      ix.t.push(t); ix.x.push(x); ix.lt.push(a); ix.lx.push(b); sT += a; sX += b;
+      var da = leer();
+      Object.keys(t).concat(Object.keys(x)).forEach(function (w) {
+        if (da[w]) { return; }
+        da[w] = 1;
+        (ix.seiten[w] = ix.seiten[w] || []).push(i);
+      });
+    });
+    ix.mT = n ? sT / n : 0; ix.mX = n ? sX / n : 0;
+    ix.woerter = Object.keys(ix.seiten).sort();
+    return ix;
+  }
+  function beitrag(ws, i, df) {
+    var ix = IX, ft = 0, fx = 0;
+    ws.forEach(function (w) { ft += ix.t[i][w] || 0; fx += ix.x[i][w] || 0; });
+    var nt = ix.mT > 0 ? 0.25 + 0.75 * ix.lt[i] / ix.mT : 1, nx = ix.mX > 0 ? 0.25 + 0.75 * ix.lx[i] / ix.mX : 1;
+    var tf = 5 * ft / nt + fx / nx;
+    return tf > 0 ? Math.log(1 + (ix.n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2) : 0;
+  }
   function suche() {
-    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
-                      .filter(function (w) { return w.length >= 2; });
+    var q = [];
+    feld.value.toLowerCase().split(GRENZE).forEach(function (w) {
+      if (w.length >= 2 && q.indexOf(w) < 0) { q.push(w); }
+    });
     aus.textContent = '';
     if (!q.length || !window.SUCHE) { return; }
-    var liste = [];
-    window.SUCHE.forEach(function (e) {
-      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
-      for (var i = 0; i < q.length; i++) {
-        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
-        if (!imTitel && !imText) { return; }
-        punkte += imTitel ? 10 : 1;
+    if (!IX) { IX = baue(); }
+    var summe = leer();
+    q.forEach(function (x) {
+      var W = IX.woerter, lo = 0, hi = W.length, gruppe = leer(), df = 0;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (W[m] < x) { lo = m + 1; } else { hi = m; } }
+      for (var k = lo; k < W.length && W[k].lastIndexOf(x, 0) === 0; k++) {
+        IX.seiten[W[k]].forEach(function (i) {
+          if (!gruppe[i]) { gruppe[i] = []; df++; }
+          gruppe[i].push(W[k]);
+        });
       }
-      liste.push([punkte, e]);
+      Object.keys(gruppe).forEach(function (i) {
+        summe[i] = (summe[i] || 0) + beitrag(gruppe[i], +i, df);
+      });
     });
-    liste.sort(function (a, b) { return b[0] - a[0]; });
+    var liste = [];
+    Object.keys(summe).forEach(function (i) {
+      if (summe[i] > 0) { liste.push([summe[i], +i, window.SUCHE[i]]); }
+    });
+    liste.sort(function (a, b) { return a[0] !== b[0] ? b[0] - a[0] : a[1] - b[1]; });
+    liste = liste.map(function (x) { return [x[0], x[2]]; });
     liste.slice(0, 30).forEach(function (x) {
       var a = document.createElement('a');
       a.href = basis + x[1][0];

@@ -231,6 +231,8 @@ math[display="block"]{margin:10px 0}
 <a class="unterseite" href="kompression.html">Compression</a>
 <a class="unterseite" href="licht.html">Light and shadow</a>
 <a class="unterseite" href="muster.html">Spectrum and camera pattern</a>
+<a class="unterseite" href="netzfrequenz.html">Mains frequency of the soundtrack</a>
+<a class="unterseite" href="standbild.html">Traces in a still image</a>
 <a class="rubrik" href="#bedienen">Using it</a>
 <a class="rubrik" href="#grenzen">Limits</a>
 <a class="rubrik" href="#referenzen">References</a>
@@ -347,6 +349,10 @@ math[display="block"]{margin:10px 0}
 <tr><td>Data stream</td><td>recurring peaks with a foreign group of pictures, broken links, vectors per tile against the image motion</td><td>MPEG streams only; not evaluable without P pictures or with a still image</td></tr>
 <tr><td>Provenance record</td><td>signature, certificate chain, checksums of the assertions, binding to the file</td><td>a valid record says who stated something, not that it is true; without a trust anchor the issuer stays unconfirmed</td></tr>
 <tr><td>Light and shadow</td><td>whether hand-marked pairs of point and shadow pass through a common point</td><td>fewer than four pairs</td></tr>
+<tr><td>Copied regions (still image)</td><td>blocks of equal content, many with the same shift; source and target</td><td>rotated or scaled copies; genuine repetitions are reported as well; flat images</td></tr>
+<tr><td>Error level (still image)</td><td>tiles that change more than the rest when saved again at the found quality</td><td>images never saved; saved again at the same quality after the edit</td></tr>
+<tr><td>Colour filter pattern (still image)</td><td>tiles in which the residual of the Bayer pattern is missing or shifted</td><td>downscaled or strongly compressed images, images without a colour filter</td></tr>
+<tr><td>Mains frequency (soundtrack)</td><td>phase and frequency jumps in the hum of the power grid</td><td>without hum; cuts of whole periods at the same frequency</td></tr>
 </table>
 
 <h2 id="hintergrund">How the traces compute</h2>
@@ -370,6 +376,14 @@ math[display="block"]{margin:10px 0}
 <div class="karte">
   <h3><a href="licht.html">Light and shadow</a></h3>
   <p class="zweck">Lines in homogeneous coordinates, majority over all intersections, common point, deviation as an angle.</p>
+</div>
+<div class="karte">
+  <h3><a href="standbild.html">Traces in a still image</a></h3>
+  <p class="zweck">Copied regions from sorted DCT features and shifts, error level after re-saving, residual of the Bayer pattern.</p>
+</div>
+<div class="karte">
+  <h3><a href="netzfrequenz.html">Mains frequency of the soundtrack</a></h3>
+  <p class="zweck">Hum at 50 or 60 Hz and harmonics, frequency per window, phase carried forward, jumps at cuts.</p>
 </div>
 <div class="karte">
   <h3><a href="bericht.html">Maps, time axis and report</a></h3>
@@ -488,22 +502,75 @@ math[display="block"]{margin:10px 0}
     s.onload = weiter;
     document.head.appendChild(s);
   }
+  // GEAENDERT 2026-12-22 (IT7): BM25F ueber Titel (Gewicht 5) und Text, k1 1,2,
+  // b 0,75; ein Suchwort genuegt und steht fuer alle Woerter, die mit ihm beginnen,
+  // als ein Begriff (Haeufigkeit summiert, n = Seiten mit irgendeinem davon).
+  // Dieselbe Rechnung wie Suche.java in app-doku
+  // (envisionz.math.text.Bm25). Vorher: alle Woerter, Titel 10, Text 1.
+  var GRENZE = /[^\p{L}\p{N}_]+/u, IX = null;
+  // Woerterbuecher ohne Prototyp: ein Wort wie "constructor" traefe sonst eine geerbte Eigenschaft
+  function leer() { return Object.create(null); }
+  function zaehle(t, w, c) { t[w] = (t[w] || 0) + c; }
+  function baue() {
+    var S = window.SUCHE, n = S.length, sT = 0, sX = 0, ix = { n: n, t: [], x: [], lt: [], lx: [], seiten: leer() };
+    S.forEach(function (e, i) {
+      var t = leer(), x = leer(), a = 0, b = 0;
+      e[1].toLowerCase().split(GRENZE).forEach(function (w) {
+        if (w.length >= 3) { zaehle(t, w, 1); a++; }
+      });
+      e[3].split(' ').forEach(function (z) {
+        if (!z) { return; }
+        var k = z.lastIndexOf(':'), r = z.slice(k + 1), w = z, c = 1;
+        if (k > 0 && /^[0-9]{1,7}$/.test(r) && +r >= 1) { w = z.slice(0, k); c = +r; }
+        zaehle(x, w, c); b += c;
+      });
+      ix.t.push(t); ix.x.push(x); ix.lt.push(a); ix.lx.push(b); sT += a; sX += b;
+      var da = leer();
+      Object.keys(t).concat(Object.keys(x)).forEach(function (w) {
+        if (da[w]) { return; }
+        da[w] = 1;
+        (ix.seiten[w] = ix.seiten[w] || []).push(i);
+      });
+    });
+    ix.mT = n ? sT / n : 0; ix.mX = n ? sX / n : 0;
+    ix.woerter = Object.keys(ix.seiten).sort();
+    return ix;
+  }
+  function beitrag(ws, i, df) {
+    var ix = IX, ft = 0, fx = 0;
+    ws.forEach(function (w) { ft += ix.t[i][w] || 0; fx += ix.x[i][w] || 0; });
+    var nt = ix.mT > 0 ? 0.25 + 0.75 * ix.lt[i] / ix.mT : 1, nx = ix.mX > 0 ? 0.25 + 0.75 * ix.lx[i] / ix.mX : 1;
+    var tf = 5 * ft / nt + fx / nx;
+    return tf > 0 ? Math.log(1 + (ix.n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2) : 0;
+  }
   function suche() {
-    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
-                      .filter(function (w) { return w.length >= 2; });
+    var q = [];
+    feld.value.toLowerCase().split(GRENZE).forEach(function (w) {
+      if (w.length >= 2 && q.indexOf(w) < 0) { q.push(w); }
+    });
     aus.textContent = '';
     if (!q.length || !window.SUCHE) { return; }
-    var liste = [];
-    window.SUCHE.forEach(function (e) {
-      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
-      for (var i = 0; i < q.length; i++) {
-        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
-        if (!imTitel && !imText) { return; }
-        punkte += imTitel ? 10 : 1;
+    if (!IX) { IX = baue(); }
+    var summe = leer();
+    q.forEach(function (x) {
+      var W = IX.woerter, lo = 0, hi = W.length, gruppe = leer(), df = 0;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (W[m] < x) { lo = m + 1; } else { hi = m; } }
+      for (var k = lo; k < W.length && W[k].lastIndexOf(x, 0) === 0; k++) {
+        IX.seiten[W[k]].forEach(function (i) {
+          if (!gruppe[i]) { gruppe[i] = []; df++; }
+          gruppe[i].push(W[k]);
+        });
       }
-      liste.push([punkte, e]);
+      Object.keys(gruppe).forEach(function (i) {
+        summe[i] = (summe[i] || 0) + beitrag(gruppe[i], +i, df);
+      });
     });
-    liste.sort(function (a, b) { return b[0] - a[0]; });
+    var liste = [];
+    Object.keys(summe).forEach(function (i) {
+      if (summe[i] > 0) { liste.push([summe[i], +i, window.SUCHE[i]]); }
+    });
+    liste.sort(function (a, b) { return a[0] !== b[0] ? b[0] - a[0] : a[1] - b[1]; });
+    liste = liste.map(function (x) { return [x[0], x[2]]; });
     liste.slice(0, 30).forEach(function (x) {
       var a = document.createElement('a');
       a.href = basis + x[1][0];

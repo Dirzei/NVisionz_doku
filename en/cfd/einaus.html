@@ -369,6 +369,7 @@ math[display="block"]{margin:10px 0}
 <p><b>Gmsh</b> (2.2 and 4.1): volume elements become cells, named face groups boundaries. Higher-order elements are rejected, not linearised.</p>
 <p><b>CGNS</b> (via HDF5): structured zones go through the same builder as the block grids (below), unstructured ones with linear elements, also mixed (<code>MIXED</code>), and with polyhedra from <code>NGON_n</code> and <code>NFACE_n</code> (<a href="netz.html#polyeder">Polyhedra and the dual grid</a>). A boundary face is named after the boundary condition that lists it by element number, otherwise after a boundary condition by nodes (all nodes of the face in the list), otherwise after its element section. The boundary kind follows the <code>BCType</code> (wall, inlet, outlet, far field, symmetry; resolved through families); without a match it stays open and is reported. Nodes of several zones are merged when they are closer than <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>9</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-9}</annotation></semantics></math> of the domain size. NGON, higher-order elements, cylindrical and spherical coordinates are rejected; periodic and non-matching connections are named as a note, not taken over.</p>
 <p><b>CGNS on ADF and Wind-US grids (since 2026-11-26).</b> ADF is the node-tree format CGNS used up to version 2: names, labels and pointers are fixed-width text, the data binary in the number format of the file header. CGNS on ADF goes through the same builder as over HDF5; the only difference is that the dimensions in ADF are already in Fortran order. The Common File Format of Wind-US (NPARC) also sits on ADF (layout after the format description of the NASA Glenn Research Center, <code>grc.nasa.gov/www/winddocs/cff</code>, as of 2005): per zone the coordinates <code>x</code>, <code>y</code>, <code>z</code>, under <code>INTERIOR</code> the cell nodes <code>celp1</code> to <code>celp8</code> with the cell type <code>celtyp</code> (1 tetrahedron, 5 pyramid, 11 prism, 111 hexahedron) and the surfaces via offset, size, number and boundary code. In the measured file the hexahedra are stored in tensor order (nodes 3 and 4 of each side swapped against the cyclic order); per cell the order whose six sides are planar is taken, otherwise it is a mesh error. The boundary codes become boundary kinds (symmetry, wall, far field, inlet, outlet); unknown ones stay open and are reported. The file names no length unit; grids in millimetres need <code>-netzskala:0.001</code>. Several zones and structured zones are rejected.</p>
+<p><b>Reading VTK Legacy (since 2026-12-22).</b> A file that starts with <code># vtk DataFile Version</code> is VTK. An <code>UNSTRUCTURED_GRID</code> with tetrahedra (10), hexahedra (12), wedges (13), pyramids (14) and polyhedra (42, as a face stream) becomes a mesh, in text and binary, in the old cell form and in the form from 5.1. The mesh itself carries no boundaries. They come from the boundary file that the own writer places next to the mesh: <code>&lt;stem&gt;-raender.vtk</code> or <code>&lt;stem&gt;_raender.vtk</code>. That file is a <code>POLYDATA</code> with the same points, one polygon per boundary face, the cell value <code>rand</code> and the boundary names in the title. The points must match bit for bit, otherwise the boundary file is rejected as foreign. Without a boundary file all boundary faces go to the boundary <code>ohne-rand</code>. Face cells in the mesh itself (triangles, quads, polygons) become boundary faces if they carry a cell value <code>rand</code>; otherwise they are skipped with a note. A planar mesh of triangles and quads becomes a cell layer as with Gmsh, lines with <code>rand</code> become boundary faces. Structured grids (<code>STRUCTURED_GRID</code>, <code>RECTILINEAR_GRID</code>, <code>STRUCTURED_POINTS</code>) become hexahedra with the sides <code>i-min</code> to <code>k-max</code>. Higher-order cells and other types are rejected. Every count from the file is checked against the file: node count per cell type, face and node counts of the polyhedron stream, integral boundary numbers within the range of the title.</p>
 
 <h2 id="bloecke">Block grids: PLOT3D and merging</h2>
 <p>A structured block with <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>n</mi></mrow><mrow><mi>i</mi></mrow></msub><mo>×</mo><msub><mrow><mi>n</mi></mrow><mrow><mi>j</mi></mrow></msub><mo>×</mo><msub><mrow><mi>n</mi></mrow><mrow><mi>k</mi></mrow></msub></mrow><annotation encoding="application/x-tex">n_i \times n_j \times n_k</annotation></semantics></math> nodes gives <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><msub><mrow><mi>n</mi></mrow><mrow><mi>i</mi></mrow></msub><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo><mo stretchy="false">(</mo><msub><mrow><mi>n</mi></mrow><mrow><mi>j</mi></mrow></msub><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo><mo stretchy="false">(</mo><msub><mrow><mi>n</mi></mrow><mrow><mi>k</mi></mrow></msub><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(n_i - 1)(n_j - 1)(n_k - 1)</annotation></semantics></math> hexahedra. Where blocks touch, they carry the same nodes twice on the common side. <code>Blocknetz</code> merges nodes closer than <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>9</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-9}</annotation></semantics></math> of the domain size; the sides at a block interface thereby become interior faces without anyone having to name the interface. The remaining sides are named <code>b&lt;n&gt;-imin</code> to <code>-kmax</code>. Collapsed cells (a block with only one point in a direction) are rejected. Every cell keeps its position (block, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>i</mi><mo>,</mo><mi>j</mi><mo>,</mo><mi>k</mi></mrow><annotation encoding="application/x-tex">i, j, k</annotation></semantics></math>) as structure information.</p>
@@ -574,22 +575,75 @@ math[display="block"]{margin:10px 0}
     s.onload = weiter;
     document.head.appendChild(s);
   }
+  // GEAENDERT 2026-12-22 (IT7): BM25F ueber Titel (Gewicht 5) und Text, k1 1,2,
+  // b 0,75; ein Suchwort genuegt und steht fuer alle Woerter, die mit ihm beginnen,
+  // als ein Begriff (Haeufigkeit summiert, n = Seiten mit irgendeinem davon).
+  // Dieselbe Rechnung wie Suche.java in app-doku
+  // (envisionz.math.text.Bm25). Vorher: alle Woerter, Titel 10, Text 1.
+  var GRENZE = /[^\p{L}\p{N}_]+/u, IX = null;
+  // Woerterbuecher ohne Prototyp: ein Wort wie "constructor" traefe sonst eine geerbte Eigenschaft
+  function leer() { return Object.create(null); }
+  function zaehle(t, w, c) { t[w] = (t[w] || 0) + c; }
+  function baue() {
+    var S = window.SUCHE, n = S.length, sT = 0, sX = 0, ix = { n: n, t: [], x: [], lt: [], lx: [], seiten: leer() };
+    S.forEach(function (e, i) {
+      var t = leer(), x = leer(), a = 0, b = 0;
+      e[1].toLowerCase().split(GRENZE).forEach(function (w) {
+        if (w.length >= 3) { zaehle(t, w, 1); a++; }
+      });
+      e[3].split(' ').forEach(function (z) {
+        if (!z) { return; }
+        var k = z.lastIndexOf(':'), r = z.slice(k + 1), w = z, c = 1;
+        if (k > 0 && /^[0-9]{1,7}$/.test(r) && +r >= 1) { w = z.slice(0, k); c = +r; }
+        zaehle(x, w, c); b += c;
+      });
+      ix.t.push(t); ix.x.push(x); ix.lt.push(a); ix.lx.push(b); sT += a; sX += b;
+      var da = leer();
+      Object.keys(t).concat(Object.keys(x)).forEach(function (w) {
+        if (da[w]) { return; }
+        da[w] = 1;
+        (ix.seiten[w] = ix.seiten[w] || []).push(i);
+      });
+    });
+    ix.mT = n ? sT / n : 0; ix.mX = n ? sX / n : 0;
+    ix.woerter = Object.keys(ix.seiten).sort();
+    return ix;
+  }
+  function beitrag(ws, i, df) {
+    var ix = IX, ft = 0, fx = 0;
+    ws.forEach(function (w) { ft += ix.t[i][w] || 0; fx += ix.x[i][w] || 0; });
+    var nt = ix.mT > 0 ? 0.25 + 0.75 * ix.lt[i] / ix.mT : 1, nx = ix.mX > 0 ? 0.25 + 0.75 * ix.lx[i] / ix.mX : 1;
+    var tf = 5 * ft / nt + fx / nx;
+    return tf > 0 ? Math.log(1 + (ix.n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2) : 0;
+  }
   function suche() {
-    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
-                      .filter(function (w) { return w.length >= 2; });
+    var q = [];
+    feld.value.toLowerCase().split(GRENZE).forEach(function (w) {
+      if (w.length >= 2 && q.indexOf(w) < 0) { q.push(w); }
+    });
     aus.textContent = '';
     if (!q.length || !window.SUCHE) { return; }
-    var liste = [];
-    window.SUCHE.forEach(function (e) {
-      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
-      for (var i = 0; i < q.length; i++) {
-        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
-        if (!imTitel && !imText) { return; }
-        punkte += imTitel ? 10 : 1;
+    if (!IX) { IX = baue(); }
+    var summe = leer();
+    q.forEach(function (x) {
+      var W = IX.woerter, lo = 0, hi = W.length, gruppe = leer(), df = 0;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (W[m] < x) { lo = m + 1; } else { hi = m; } }
+      for (var k = lo; k < W.length && W[k].lastIndexOf(x, 0) === 0; k++) {
+        IX.seiten[W[k]].forEach(function (i) {
+          if (!gruppe[i]) { gruppe[i] = []; df++; }
+          gruppe[i].push(W[k]);
+        });
       }
-      liste.push([punkte, e]);
+      Object.keys(gruppe).forEach(function (i) {
+        summe[i] = (summe[i] || 0) + beitrag(gruppe[i], +i, df);
+      });
     });
-    liste.sort(function (a, b) { return b[0] - a[0]; });
+    var liste = [];
+    Object.keys(summe).forEach(function (i) {
+      if (summe[i] > 0) { liste.push([summe[i], +i, window.SUCHE[i]]); }
+    });
+    liste.sort(function (a, b) { return a[0] !== b[0] ? b[0] - a[0] : a[1] - b[1]; });
+    liste = liste.map(function (x) { return [x[0], x[2]]; });
     liste.slice(0, 30).forEach(function (x) {
       var a = document.createElement('a');
       a.href = basis + x[1][0];

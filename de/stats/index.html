@@ -233,6 +233,8 @@ math[display="block"]{margin:10px 0}
 <a class="unterseite" href="zustandsraum.html">Hintergrund</a>
 <a class="rubrik" href="#cluster">Clusterverfahren</a>
 <a class="unterseite" href="cluster.html">DBSCAN und Gaußsche Mischungen – Hintergrund</a>
+<a class="rubrik" href="#klassifikation">Klassifikatoren</a>
+<a class="unterseite" href="klassifikation.html">Hintergrund</a>
 <a class="rubrik" href="#messunsicherheit">Messunsicherheit, Konfidenzbänder, Kalibrierung</a>
 <a class="unterseite" href="messunsicherheit.html">Messunsicherheit, Konfidenzbänder und Kalibrierung – Hintergrund</a>
 <a class="rubrik" href="#versuchsplan">Versuchsplanung und Antwortflächen</a>
@@ -472,6 +474,7 @@ double p95 = Descriptive.quantile(x, 0.95, 6);</code></pre></div>
   </div>
   <div class="bsp"><h4>Beispiel – BCa-Bootstrap für den Median</h4>
 <pre><code>ConfInt ki = Estimate.bootstrapCI(x, Descriptive::median, 0.95, 2000, new Rng(1L), true);</code></pre></div>
+  <div class="bsp"><h4>Meta-Analyse (<code>envisionz.stats.meta.MetaAnalyse</code>, seit 2026-12-22)</h4><p>Feste und zufällige Effekte nach DerSimonian-Laird, Q, I², H², τ², Vorhersageintervall, Odds-Verhältnis nach Woolf, Waldplot als SVG. <a class="vertiefung" href="intervalle.html#meta">Hintergrund →</a></p></div>
 </div>
 
 <!-- =============================================================== TESTS -->
@@ -839,6 +842,13 @@ double cpk = c.cpk();</code></pre></div>
   </div>
 </div>
 
+<h2 id="klassifikation">Klassifikatoren <span class="paket">envisionz.stats.klassifikation</span></h2>
+<p class="einl">Naiver Bayes (Gauß und kategorisch mit Laplace-Glättung), k nächste Nachbarn über den k-d-Baum, Netz radialer Basisfunktionen, Perzeptron mit Tasche. <a class="vertiefung" href="klassifikation.html">Hintergrund, Formeln und Schranken →</a></p>
+<div class="karte">
+  <h3><code>NaiverBayes</code>, <code>KnnKlassifikator</code>, <code>RbfNetz</code>, <code>Perzeptron</code></h3>
+  <p class="zweck"><code>NaiverBayes.gauss(x, y, glaettung)</code> bzw. <code>kategorisch(x, y, alpha)</code> → <code>aposteriori</code>, <code>klasse</code>; <code>new KnnKlassifikator(x, y).klasse(q, k, Stimme)</code>, <code>auslassfehler</code>; <code>RbfNetz.lerne(x, y, zentren, sigma, rng)</code>; <code>Perzeptron.lerne(x, y, eta, runden, tasche)</code>, <code>novikoff</code>.</p>
+</div>
+
 <h2 id="messunsicherheit">Messunsicherheit, Konfidenzbänder, Kalibrierung <span class="paket">envisionz.stats.messunsicherheit · .nls · .messtechnik</span></h2>
 <p class="einl">GUM erster und zweiter Ordnung, Welch-Satterthwaite, Monte-Carlo nach Supplement 1; Vertrauens- und Vorhersageband nichtlinearer Modelle; Durchfluss nach ISO 5167 und ISO 9300; Pt100 nach IEC 60751; Kalibriergeraden mit Rückrechnung und Fünflochsonden. <a class="vertiefung" href="messunsicherheit.html">Hintergrund, Formeln und Pseudocode →</a></p>
 <div class="karte">
@@ -1098,22 +1108,75 @@ envisionz-framework-stats · 100 Klassen in 33 Paketen · fünf Hilfeseiten DE/E
     s.onload = weiter;
     document.head.appendChild(s);
   }
+  // GEAENDERT 2026-12-22 (IT7): BM25F ueber Titel (Gewicht 5) und Text, k1 1,2,
+  // b 0,75; ein Suchwort genuegt und steht fuer alle Woerter, die mit ihm beginnen,
+  // als ein Begriff (Haeufigkeit summiert, n = Seiten mit irgendeinem davon).
+  // Dieselbe Rechnung wie Suche.java in app-doku
+  // (envisionz.math.text.Bm25). Vorher: alle Woerter, Titel 10, Text 1.
+  var GRENZE = /[^\p{L}\p{N}_]+/u, IX = null;
+  // Woerterbuecher ohne Prototyp: ein Wort wie "constructor" traefe sonst eine geerbte Eigenschaft
+  function leer() { return Object.create(null); }
+  function zaehle(t, w, c) { t[w] = (t[w] || 0) + c; }
+  function baue() {
+    var S = window.SUCHE, n = S.length, sT = 0, sX = 0, ix = { n: n, t: [], x: [], lt: [], lx: [], seiten: leer() };
+    S.forEach(function (e, i) {
+      var t = leer(), x = leer(), a = 0, b = 0;
+      e[1].toLowerCase().split(GRENZE).forEach(function (w) {
+        if (w.length >= 3) { zaehle(t, w, 1); a++; }
+      });
+      e[3].split(' ').forEach(function (z) {
+        if (!z) { return; }
+        var k = z.lastIndexOf(':'), r = z.slice(k + 1), w = z, c = 1;
+        if (k > 0 && /^[0-9]{1,7}$/.test(r) && +r >= 1) { w = z.slice(0, k); c = +r; }
+        zaehle(x, w, c); b += c;
+      });
+      ix.t.push(t); ix.x.push(x); ix.lt.push(a); ix.lx.push(b); sT += a; sX += b;
+      var da = leer();
+      Object.keys(t).concat(Object.keys(x)).forEach(function (w) {
+        if (da[w]) { return; }
+        da[w] = 1;
+        (ix.seiten[w] = ix.seiten[w] || []).push(i);
+      });
+    });
+    ix.mT = n ? sT / n : 0; ix.mX = n ? sX / n : 0;
+    ix.woerter = Object.keys(ix.seiten).sort();
+    return ix;
+  }
+  function beitrag(ws, i, df) {
+    var ix = IX, ft = 0, fx = 0;
+    ws.forEach(function (w) { ft += ix.t[i][w] || 0; fx += ix.x[i][w] || 0; });
+    var nt = ix.mT > 0 ? 0.25 + 0.75 * ix.lt[i] / ix.mT : 1, nx = ix.mX > 0 ? 0.25 + 0.75 * ix.lx[i] / ix.mX : 1;
+    var tf = 5 * ft / nt + fx / nx;
+    return tf > 0 ? Math.log(1 + (ix.n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2) : 0;
+  }
   function suche() {
-    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
-                      .filter(function (w) { return w.length >= 2; });
+    var q = [];
+    feld.value.toLowerCase().split(GRENZE).forEach(function (w) {
+      if (w.length >= 2 && q.indexOf(w) < 0) { q.push(w); }
+    });
     aus.textContent = '';
     if (!q.length || !window.SUCHE) { return; }
-    var liste = [];
-    window.SUCHE.forEach(function (e) {
-      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
-      for (var i = 0; i < q.length; i++) {
-        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
-        if (!imTitel && !imText) { return; }
-        punkte += imTitel ? 10 : 1;
+    if (!IX) { IX = baue(); }
+    var summe = leer();
+    q.forEach(function (x) {
+      var W = IX.woerter, lo = 0, hi = W.length, gruppe = leer(), df = 0;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (W[m] < x) { lo = m + 1; } else { hi = m; } }
+      for (var k = lo; k < W.length && W[k].lastIndexOf(x, 0) === 0; k++) {
+        IX.seiten[W[k]].forEach(function (i) {
+          if (!gruppe[i]) { gruppe[i] = []; df++; }
+          gruppe[i].push(W[k]);
+        });
       }
-      liste.push([punkte, e]);
+      Object.keys(gruppe).forEach(function (i) {
+        summe[i] = (summe[i] || 0) + beitrag(gruppe[i], +i, df);
+      });
     });
-    liste.sort(function (a, b) { return b[0] - a[0]; });
+    var liste = [];
+    Object.keys(summe).forEach(function (i) {
+      if (summe[i] > 0) { liste.push([summe[i], +i, window.SUCHE[i]]); }
+    });
+    liste.sort(function (a, b) { return a[0] !== b[0] ? b[0] - a[0] : a[1] - b[1]; });
+    liste = liste.map(function (x) { return [x[0], x[2]]; });
     liste.slice(0, 30).forEach(function (x) {
       var a = document.createElement('a');
       a.href = basis + x[1][0];

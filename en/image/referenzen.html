@@ -206,6 +206,8 @@ math[display="block"]{margin:10px 0}
 <a class="unterseite" href="glaettung.html">Background</a>
 <a class="rubrik" href="index.html#tomographie">Computed tomography</a>
 <a class="unterseite" href="tomographie.html">Tomography</a>
+<a class="rubrik" href="index.html#bildmessung">Image measurement</a>
+<a class="unterseite" href="bildmessung.html">Image measurement</a>
 <a class="rubrik" href="index.html#einsatz">Usage matrix in the framework</a>
 <a class="rubrik" href="index.html#referenzen">References</a>
 <a class="unterseite aktiv" href="referenzen.html">References</a>
@@ -337,6 +339,19 @@ math[display="block"]{margin:10px 0}
 <tr id="R16"><td>R16</td><td>L. I. Rudin, S. Osher, E. Fatemi: Nonlinear total variation based noise removal algorithms. Physica D 60 (1992).</td><td>—</td></tr>
 <tr id="R17"><td>R17</td><td>A. Chambolle: An algorithm for total variation minimization and applications. Journal of Mathematical Imaging and Vision 20 (2004).</td><td>—</td></tr>
 <tr id="R18"><td>R18</td><td>J. Radon: Über die Bestimmung von Funktionen durch ihre Integralwerte längs gewisser Mannigfaltigkeiten (1917); G. N. Ramachandran, A. V. Lakshminarayanan (1971); L. A. Shepp, B. F. Logan: The Fourier reconstruction of a head section (1974); A. C. Kak, M. Slaney: Principles of Computerized Tomographic Imaging (1988); P. Toft: The Radon Transform (1996). Originale nicht eingesehen.</td><td>—</td></tr>
+<tr id="R19"><td>R19</td><td>J. Canny: A computational approach to edge detection. IEEE Transactions on Pattern Analysis and Machine Intelligence 8 (1986). Originale nicht eingesehen.</td><td>—</td></tr>
+<tr id="R20"><td>R20</td><td>R. O. Duda, P. E. Hart: Use of the Hough transformation to detect lines and curves in pictures. Communications of the ACM 15 (1972). Originale nicht eingesehen.</td><td>—</td></tr>
+<tr id="R21"><td>R21</td><td>B. D. Lucas, T. Kanade: An iterative image registration technique with an application to stereo vision. Proceedings IJCAI 1981. Originale nicht eingesehen.</td><td>—</td></tr>
+<tr id="R22"><td>R22</td><td>S. Baker, I. Matthews: Lucas-Kanade 20 years on: a unifying framework. International Journal of Computer Vision 56 (2004). Originale nicht eingesehen.</td><td>—</td></tr>
+<tr id="R23"><td>R23</td><td>B. Pan, K. Li, W. Tong: Fast, robust and accurate digital image correlation calculation without redundant computations. Experimental Mechanics 53 (2013). Originale nicht eingesehen.</td><td>—</td></tr>
+<tr id="R24"><td>R24</td><td>M. Unser, A. Aldroubi, M. Eden: Fast B-spline transforms for continuous image representation and interpolation. IEEE Transactions on Pattern Analysis and Machine Intelligence 13 (1991). Originale nicht eingesehen.</td><td>—</td></tr>
+<tr id="R25"><td>R25</td><td>C. E. Willert, M. Gharib: Digital particle image velocimetry. Experiments in Fluids 10 (1991). Originale nicht eingesehen.</td><td>—</td></tr>
+<tr id="R26"><td>R26</td><td>J. Westerweel: Fundamentals of digital particle image velocimetry. Measurement Science and Technology 8 (1997). Originale nicht eingesehen.</td><td>—</td></tr>
+<tr id="R27"><td>R27</td><td>J. Westerweel, D. Dabiri, M. Gharib: The effect of a discrete window offset on the accuracy of cross-correlation analysis of digital PIV recordings. Experiments in Fluids 23 (1997). Originale nicht eingesehen.</td><td>—</td></tr>
+<tr id="R28"><td>R28</td><td>F. Scarano: Iterative image deformation methods in PIV. Measurement Science and Technology 13 (2002). Originale nicht eingesehen.</td><td>—</td></tr>
+<tr id="R29"><td>R29</td><td>J. Westerweel, F. Scarano: Universal outlier detection for PIV data. Experiments in Fluids 39 (2005). Originale nicht eingesehen.</td><td>—</td></tr>
+<tr id="R30"><td>R30</td><td>N. H. Abel: Auflösung einer mechanischen Aufgabe. Journal für die reine und angewandte Mathematik 1 (1826). Originale nicht eingesehen.</td><td>—</td></tr>
+<tr id="R31"><td>R31</td><td>C. J. Dasch: One-dimensional tomography: a comparison of Abel, onion-peeling, and filtered backprojection methods. Applied Optics 31 (1992). Originale nicht eingesehen.</td><td>—</td></tr>
 </table>
 </div>
 </main>
@@ -432,22 +447,75 @@ math[display="block"]{margin:10px 0}
     s.onload = weiter;
     document.head.appendChild(s);
   }
+  // GEAENDERT 2026-12-22 (IT7): BM25F ueber Titel (Gewicht 5) und Text, k1 1,2,
+  // b 0,75; ein Suchwort genuegt und steht fuer alle Woerter, die mit ihm beginnen,
+  // als ein Begriff (Haeufigkeit summiert, n = Seiten mit irgendeinem davon).
+  // Dieselbe Rechnung wie Suche.java in app-doku
+  // (envisionz.math.text.Bm25). Vorher: alle Woerter, Titel 10, Text 1.
+  var GRENZE = /[^\p{L}\p{N}_]+/u, IX = null;
+  // Woerterbuecher ohne Prototyp: ein Wort wie "constructor" traefe sonst eine geerbte Eigenschaft
+  function leer() { return Object.create(null); }
+  function zaehle(t, w, c) { t[w] = (t[w] || 0) + c; }
+  function baue() {
+    var S = window.SUCHE, n = S.length, sT = 0, sX = 0, ix = { n: n, t: [], x: [], lt: [], lx: [], seiten: leer() };
+    S.forEach(function (e, i) {
+      var t = leer(), x = leer(), a = 0, b = 0;
+      e[1].toLowerCase().split(GRENZE).forEach(function (w) {
+        if (w.length >= 3) { zaehle(t, w, 1); a++; }
+      });
+      e[3].split(' ').forEach(function (z) {
+        if (!z) { return; }
+        var k = z.lastIndexOf(':'), r = z.slice(k + 1), w = z, c = 1;
+        if (k > 0 && /^[0-9]{1,7}$/.test(r) && +r >= 1) { w = z.slice(0, k); c = +r; }
+        zaehle(x, w, c); b += c;
+      });
+      ix.t.push(t); ix.x.push(x); ix.lt.push(a); ix.lx.push(b); sT += a; sX += b;
+      var da = leer();
+      Object.keys(t).concat(Object.keys(x)).forEach(function (w) {
+        if (da[w]) { return; }
+        da[w] = 1;
+        (ix.seiten[w] = ix.seiten[w] || []).push(i);
+      });
+    });
+    ix.mT = n ? sT / n : 0; ix.mX = n ? sX / n : 0;
+    ix.woerter = Object.keys(ix.seiten).sort();
+    return ix;
+  }
+  function beitrag(ws, i, df) {
+    var ix = IX, ft = 0, fx = 0;
+    ws.forEach(function (w) { ft += ix.t[i][w] || 0; fx += ix.x[i][w] || 0; });
+    var nt = ix.mT > 0 ? 0.25 + 0.75 * ix.lt[i] / ix.mT : 1, nx = ix.mX > 0 ? 0.25 + 0.75 * ix.lx[i] / ix.mX : 1;
+    var tf = 5 * ft / nt + fx / nx;
+    return tf > 0 ? Math.log(1 + (ix.n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2) : 0;
+  }
   function suche() {
-    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
-                      .filter(function (w) { return w.length >= 2; });
+    var q = [];
+    feld.value.toLowerCase().split(GRENZE).forEach(function (w) {
+      if (w.length >= 2 && q.indexOf(w) < 0) { q.push(w); }
+    });
     aus.textContent = '';
     if (!q.length || !window.SUCHE) { return; }
-    var liste = [];
-    window.SUCHE.forEach(function (e) {
-      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
-      for (var i = 0; i < q.length; i++) {
-        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
-        if (!imTitel && !imText) { return; }
-        punkte += imTitel ? 10 : 1;
+    if (!IX) { IX = baue(); }
+    var summe = leer();
+    q.forEach(function (x) {
+      var W = IX.woerter, lo = 0, hi = W.length, gruppe = leer(), df = 0;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (W[m] < x) { lo = m + 1; } else { hi = m; } }
+      for (var k = lo; k < W.length && W[k].lastIndexOf(x, 0) === 0; k++) {
+        IX.seiten[W[k]].forEach(function (i) {
+          if (!gruppe[i]) { gruppe[i] = []; df++; }
+          gruppe[i].push(W[k]);
+        });
       }
-      liste.push([punkte, e]);
+      Object.keys(gruppe).forEach(function (i) {
+        summe[i] = (summe[i] || 0) + beitrag(gruppe[i], +i, df);
+      });
     });
-    liste.sort(function (a, b) { return b[0] - a[0]; });
+    var liste = [];
+    Object.keys(summe).forEach(function (i) {
+      if (summe[i] > 0) { liste.push([summe[i], +i, window.SUCHE[i]]); }
+    });
+    liste.sort(function (a, b) { return a[0] !== b[0] ? b[0] - a[0] : a[1] - b[1]; });
+    liste = liste.map(function (x) { return [x[0], x[2]]; });
     liste.slice(0, 30).forEach(function (x) {
       var a = document.createElement('a');
       a.href = basis + x[1][0];

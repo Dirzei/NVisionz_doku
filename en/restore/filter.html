@@ -433,6 +433,16 @@ mirrored ← kernel rotated by 180°
 <p><b>Cost.</b> Two convolutions with the kernel per step, i.e. <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false">(</mo><mi>N</mi><mspace width="0.1667em"/><msup><mrow><mi>k</mi></mrow><mrow><mn>2</mn></mrow></msup><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">O(N\,k^2)</annotation></semantics></math> for <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi></mrow><annotation encoding="application/x-tex">N</annotation></semantics></math> pixels and kernel width <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi></mrow><annotation encoding="application/x-tex">k</annotation></semantics></math>. Since 2026-10-26 the convolutions and the element-wise steps run row by row on several cores; every value depends only on its pixel and its neighbourhood, so the result is <b>bit-identical</b> to one core. Measured on the sample recording (720 × 576, luma only) on two cores: 307 → 181 ms per picture. On request the deconvolution runs on the graphics unit (OpenCL), also <b>bit-identical</b>: every pixel sums in the same order, without fused multiply-add, and clamping as well as the minimum follow the rules of Java, also for NaN and (-0). Vulkan is not used for this because it does not promise correctly rounded division in <code>double</code>. Measured on the sample recording on eight cores of a notebook CPU against its built-in graphics unit: four steps 203 (one core) / 43 (eight) / 10 ms, twenty steps 938 / 288 / 59 ms per picture.</p>
 <div class="hinweis"><b>Decision in the framework:</b> The number of steps has no default; the caller must choose it. The denominator is limited below to 0.001 so that no division by zero occurs in black areas. A kernel with sum zero (also one whose weights cancel to zero) is rejected with an exception: formerly it was divided by one, the back-convolution gave zero, and the picture was completely black after one step – without a message (noted in the source as a fixed error).</div>
 
+<h2 id="bewegungsentfaltung">Deconvolving motion blur on purpose</h2>
+<p>When a body moves during exposure, it smears along its path. Unlike the wide point spread function of the tape machine, this kernel is <b>known</b> once the motion is known: stacking a region with its motion (<a href="mehrbild.html#bereich">multi-frame methods</a>) measures the position of the region in each frame. If the path is nearly straight, the blur is a line segment of length <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mo>|</mo><mi>v</mi><mo>|</mo><mspace width="0.1667em"/><mi mathvariant="normal">β</mi></mrow><annotation encoding="application/x-tex">L = |v|\,\beta</annotation></semantics></math> (velocity <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi></mrow><annotation encoding="application/x-tex">v</annotation></semantics></math> in pixels per frame, exposure <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">β</mi></mrow><annotation encoding="application/x-tex">\beta</annotation></semantics></math> as a fraction of the frame time) at the angle of the path.</p>
+<p><b>The kernel.</b> The segment is sampled with <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>=</mo><mo stretchy="false">⌈</mo><mn>64</mn><mi>L</mi><mo stretchy="false">⌉</mo></mrow><annotation encoding="application/x-tex">n = \lceil 64 L \rceil</annotation></semantics></math> points, each spread bilinearly over its four neighbours – that is the segment convolved with the triangle of one pixel. A kernel that assigns each point to the nearest pixel becomes a staircase for oblique motion; on a generated scene the picture then got worse through deconvolution. The sum is one, the kernel is point-symmetric with odd edge <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo stretchy="false">⌈</mo><mi>L</mi><mo>/</mo><mn>2</mn><mo stretchy="false">⌉</mo><mo>+</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">2\lceil L/2\rceil + 3</annotation></semantics></math>; length 0 is the unit impulse.</p>
+<p><b>The path.</b> From the positions <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>p</mi></mrow><mrow><mi>i</mi></mrow></msub></mrow><annotation encoding="application/x-tex">p_i</annotation></semantics></math> at times <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>t</mi></mrow><mrow><mi>i</mi></mrow></msub></mrow><annotation encoding="application/x-tex">t_i</annotation></semantics></math> (in frames, the reference frame at 0) the least-squares line through the origin is fitted, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi><mo>=</mo><mo largeop="true" movablelimits="true">∑</mo><msub><mrow><mi>t</mi></mrow><mrow><mi>i</mi></mrow></msub><msub><mrow><mi>p</mi></mrow><mrow><mi>i</mi></mrow></msub><mo>/</mo><mo largeop="true" movablelimits="true">∑</mo><msubsup><mrow><mi>t</mi></mrow><mrow><mi>i</mi></mrow><mrow><mn>2</mn></mrow></msubsup></mrow><annotation encoding="application/x-tex">v = \sum t_i p_i / \sum t_i^2</annotation></semantics></math>, together with the root-mean-square residual <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi></mrow><annotation encoding="application/x-tex">r</annotation></semantics></math> and the mean rotation per frame. It is rejected – with a reason – if fewer than two positions are available, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>&gt;</mo><mn>0.5</mn><mo>+</mo><mn>0.15</mn><mspace width="0.1667em"/><mo>|</mo><mi>v</mi><mo>|</mo></mrow><annotation encoding="application/x-tex">r &gt; 0.5 + 0.15\,|v|</annotation></semantics></math> (the path is not straight, for example accelerated or shaky), the region rotates by more than 1° per frame, or the blur is below 1 or above 64 pixels. The stack then stays as it is.</p>
+<p><b>The Wiener filter.</b> Deconvolution uses <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>G</mi><mo>=</mo><mrow style="border-top:0.065em solid currentColor;padding-top:0.08em"><mi>K</mi></mrow><mo>/</mo><mo stretchy="false">(</mo><mo>|</mo><mi>K</mi><msup><mrow><mo>|</mo></mrow><mrow><mn>2</mn></mrow></msup><mo>+</mo><mspace width="0.1667em"/><mi>NSR</mi><mo>⁡</mo><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">G = \overline{K} / (|K|^2 + \mathrm{NSR})</annotation></semantics></math> from the signal module (<a href="../math/signal.html#wiener">Wiener filter and deconvolution</a>). The noise-to-signal ratio can be given or is estimated from the picture: <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>NSR</mi><mo>⁡</mo><mspace width="0.1667em"/><mo>=</mo><msup><mrow><mi mathvariant="normal">σ</mi></mrow><mrow><mn>2</mn></mrow></msup><mo>/</mo><mo stretchy="false">(</mo><mi>Var</mi><mo>⁡</mo><mo form="prefix" lspace="0" rspace="0">−</mo><msup><mrow><mi mathvariant="normal">σ</mi></mrow><mrow><mn>2</mn></mrow></msup><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\mathrm{NSR} = \sigma^2 / (\mathrm{Var} - \sigma^2)</annotation></semantics></math> with the noise level <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">σ</mi></mrow><annotation encoding="application/x-tex">\sigma</annotation></semantics></math> after Immerkaer; without noise the lower bound <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>4</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math> applies. Because <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>G</mi><mo stretchy="false">(</mo><mn>0</mn><mo stretchy="false">)</mo><mo>=</mo><mn>1</mn><mo>/</mo><mo stretchy="false">(</mo><mn>1</mn><mo>+</mo><mspace width="0.1667em"/><mi>NSR</mi><mo>⁡</mo><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">G(0) = 1/(1 + \mathrm{NSR})</annotation></semantics></math>, the mean is removed beforehand and added back afterwards – otherwise the whole picture gets darker.</p>
+<p><b>Noise gain, measured and limited.</b> White noise of variance <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mi mathvariant="normal">σ</mi></mrow><mrow><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\sigma^2</annotation></semantics></math> comes out with variance <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mi mathvariant="normal">σ</mi></mrow><mrow><mn>2</mn></mrow></msup><mo>⋅</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mi>N</mi></mrow></mfrac><munder><mo largeop="true" movablelimits="true">∑</mo><mrow><mi>f</mi></mrow></munder><mo>|</mo><mi>G</mi><mo stretchy="false">(</mo><mi>f</mi><mo stretchy="false">)</mo><msup><mrow><mo>|</mo></mrow><mrow><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\sigma^2 \cdot \frac1N \sum_f |G(f)|^2</annotation></semantics></math>; this factor is the gain. If it exceeds the limit (default 4), the NSR is raised until the gain meets the limit exactly – on a logarithmic scale, first multiplied by ten, then bisected, because <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>|</mo><mi>G</mi><msup><mrow><mo>|</mo></mrow><mrow><mn>2</mn></mrow></msup><mo>=</mo><mo>|</mo><mi>K</mi><msup><mrow><mo>|</mo></mrow><mrow><mn>2</mn></mrow></msup><mo>/</mo><mo stretchy="false">(</mo><mo>|</mo><mi>K</mi><msup><mrow><mo>|</mo></mrow><mrow><mn>2</mn></mrow></msup><mo>+</mo><mspace width="0.1667em"/><mi>NSR</mi><mo>⁡</mo><msup><mrow><mo stretchy="false">)</mo></mrow><mrow><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">|G|^2 = |K|^2/(|K|^2+\mathrm{NSR})^2</annotation></semantics></math> falls with the NSR. The result reports the requested and the used NSR and whether it was limited.</p>
+<p><b>The border.</b> The computation in the frequency domain is cyclic: the left edge counts as neighbour of the right one, and the jump between them is deconvolved too. The default is therefore <b>mirroring</b> – the field is mirrored to twice the width and height, which makes it periodic without a jump. Optionally <b>windowing</b>: a mirrored margin of two kernel widths, faded to the mean with a cosine. On a crop (length 7 at 10°) the mean error was 16.6 blurred, 31.9 deconvolved cyclically, 15.5 mirrored, 15.7 windowed (grey levels).</p>
+<p><b>What it gains.</b> On a generated scene (textured body, path (5, −2) pixels per frame, full exposure, noise 2, seven frames stacked), in the body: stacked 28.05 dB, stacked and deconvolved 30.57 dB (limited to gain 4, NSR 0.032); without the limit 27.97 dB at gain 45 – worse than before. The gain depends on the scene: with path (4, 1.5) it was only 0.2 dB, with (6, 0) 2.1 dB.</p>
+<div class="hinweis"><b>Fixed in the framework:</b> Without the switch <code>-entfalten</code> of the region stack nothing changes. The exposure is an assumption (default half a frame); a wrong value gives a wrong kernel. The NSR is one value for all frequencies. Static background inside the region is deconvolved as if it moved along.</div>
+
 <h2 id="kacheln">Tile removal</h2>
 <p>MPEG calculates in blocks of 8 × 8 pixels. At a tight bit rate each block is rounded coarsely on its own, and steps arise at the block boundaries that are not in the picture; on a video CD with 1.15 Mbit/s they are hard to overlook. <code>Kachelentstoerung</code> smooths <b>only where a block boundary lies</b> (every eight pixels), and <b>only if the step stands alone</b>: for a compression artefact the jump at the boundary is clearly larger than the changes to its left and right. With <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi></mrow><annotation encoding="application/x-tex">s</annotation></semantics></math> the jump at the boundary and <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>u</mi></mrow><annotation encoding="application/x-tex">u</annotation></semantics></math> the larger of the two neighbouring jumps, treatment happens if</p>
 <p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mn>1</mn><mo>≤</mo><mi>s</mi><mo>≤</mo><mn>24</mn><mspace width="1em"/><mtext>and</mtext><mspace width="1em"/><mi>s</mi><mo>≥</mo><mn>2</mn><mspace width="0.1667em"/><mo stretchy="false">(</mo><mi>u</mi><mo>+</mo><mn>0.5</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">1 \le s \le 24 \quad\text{and}\quad s \ge 2\,(u + 0.5)</annotation></semantics></math></p>
@@ -486,6 +496,7 @@ table[i] ← exp(−(i − 256)² / h2) for i = 0 .. 511          <i>compute onc
   <li><b>Deconvolution:</b> the unit kernel leaves the picture unchanged; a kernel is normalised to sum one ((2,4,2) acts like (1,2,1), distance below <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>9</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-9}</annotation></semantics></math>); a uniform picture is a fixed point; with the right kernel the bar picture comes at least 25 % closer to the original; total brightness is kept within 1 %; the result stays in 0 to 255 without NaN; a kernel with sum zero is rejected.</li>
   <li><b>Tile removal:</b> tile measure of a uniform ramp exactly 1, with step 10 and slope 0.5 exactly 21, of a pure tile picture infinity. Step 10 on the grid becomes 5 at strength 0.5, strength 0 changes nothing, strength above 1 is clamped to 1 (both sides meet in the middle). A real edge (step 30) on the grid stays, a step beside the grid stays, a step in a busy surrounding stays; the horizontal boundary at row 8 is halved likewise.</li>
 </ul>
+<p>The <code>Bewegungsentfaltungprobe</code> (27 checks, BE-01 to BE-08) recomputes the kernel by hand, the least-squares line, the gain against its own DFT and against measured white noise, the borders on a crop with known truth and the whole chain on a generated moving scene; plus fourteen rejections.</p>
 <p>The <code>Farbaufloesungsprobe</code> (since 2026-10-26) checks the three chroma paths on cases computed by hand: repetition, linear weighting with the half-sample offset (0, 25, 75, 100), the chroma edge on the luma edge and the fallback to the own chroma value when no weight remains.</p>
 <p>Further measurements on sharpness and noise exist in the module as tests of the filter chain (<code>SchaerfeProbe</code>, <code>RauschProbe</code>, <code>FarbProbe</code>, <code>FilterProbe</code>); their numbers are not reproduced here.</p>
 
@@ -596,22 +607,75 @@ envisionz-framework-restore · Background to <a href="index.html#filter">Sharpne
     s.onload = weiter;
     document.head.appendChild(s);
   }
+  // GEAENDERT 2026-12-22 (IT7): BM25F ueber Titel (Gewicht 5) und Text, k1 1,2,
+  // b 0,75; ein Suchwort genuegt und steht fuer alle Woerter, die mit ihm beginnen,
+  // als ein Begriff (Haeufigkeit summiert, n = Seiten mit irgendeinem davon).
+  // Dieselbe Rechnung wie Suche.java in app-doku
+  // (envisionz.math.text.Bm25). Vorher: alle Woerter, Titel 10, Text 1.
+  var GRENZE = /[^\p{L}\p{N}_]+/u, IX = null;
+  // Woerterbuecher ohne Prototyp: ein Wort wie "constructor" traefe sonst eine geerbte Eigenschaft
+  function leer() { return Object.create(null); }
+  function zaehle(t, w, c) { t[w] = (t[w] || 0) + c; }
+  function baue() {
+    var S = window.SUCHE, n = S.length, sT = 0, sX = 0, ix = { n: n, t: [], x: [], lt: [], lx: [], seiten: leer() };
+    S.forEach(function (e, i) {
+      var t = leer(), x = leer(), a = 0, b = 0;
+      e[1].toLowerCase().split(GRENZE).forEach(function (w) {
+        if (w.length >= 3) { zaehle(t, w, 1); a++; }
+      });
+      e[3].split(' ').forEach(function (z) {
+        if (!z) { return; }
+        var k = z.lastIndexOf(':'), r = z.slice(k + 1), w = z, c = 1;
+        if (k > 0 && /^[0-9]{1,7}$/.test(r) && +r >= 1) { w = z.slice(0, k); c = +r; }
+        zaehle(x, w, c); b += c;
+      });
+      ix.t.push(t); ix.x.push(x); ix.lt.push(a); ix.lx.push(b); sT += a; sX += b;
+      var da = leer();
+      Object.keys(t).concat(Object.keys(x)).forEach(function (w) {
+        if (da[w]) { return; }
+        da[w] = 1;
+        (ix.seiten[w] = ix.seiten[w] || []).push(i);
+      });
+    });
+    ix.mT = n ? sT / n : 0; ix.mX = n ? sX / n : 0;
+    ix.woerter = Object.keys(ix.seiten).sort();
+    return ix;
+  }
+  function beitrag(ws, i, df) {
+    var ix = IX, ft = 0, fx = 0;
+    ws.forEach(function (w) { ft += ix.t[i][w] || 0; fx += ix.x[i][w] || 0; });
+    var nt = ix.mT > 0 ? 0.25 + 0.75 * ix.lt[i] / ix.mT : 1, nx = ix.mX > 0 ? 0.25 + 0.75 * ix.lx[i] / ix.mX : 1;
+    var tf = 5 * ft / nt + fx / nx;
+    return tf > 0 ? Math.log(1 + (ix.n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2) : 0;
+  }
   function suche() {
-    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
-                      .filter(function (w) { return w.length >= 2; });
+    var q = [];
+    feld.value.toLowerCase().split(GRENZE).forEach(function (w) {
+      if (w.length >= 2 && q.indexOf(w) < 0) { q.push(w); }
+    });
     aus.textContent = '';
     if (!q.length || !window.SUCHE) { return; }
-    var liste = [];
-    window.SUCHE.forEach(function (e) {
-      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
-      for (var i = 0; i < q.length; i++) {
-        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
-        if (!imTitel && !imText) { return; }
-        punkte += imTitel ? 10 : 1;
+    if (!IX) { IX = baue(); }
+    var summe = leer();
+    q.forEach(function (x) {
+      var W = IX.woerter, lo = 0, hi = W.length, gruppe = leer(), df = 0;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (W[m] < x) { lo = m + 1; } else { hi = m; } }
+      for (var k = lo; k < W.length && W[k].lastIndexOf(x, 0) === 0; k++) {
+        IX.seiten[W[k]].forEach(function (i) {
+          if (!gruppe[i]) { gruppe[i] = []; df++; }
+          gruppe[i].push(W[k]);
+        });
       }
-      liste.push([punkte, e]);
+      Object.keys(gruppe).forEach(function (i) {
+        summe[i] = (summe[i] || 0) + beitrag(gruppe[i], +i, df);
+      });
     });
-    liste.sort(function (a, b) { return b[0] - a[0]; });
+    var liste = [];
+    Object.keys(summe).forEach(function (i) {
+      if (summe[i] > 0) { liste.push([summe[i], +i, window.SUCHE[i]]); }
+    });
+    liste.sort(function (a, b) { return a[0] !== b[0] ? b[0] - a[0] : a[1] - b[1]; });
+    liste = liste.map(function (x) { return [x[0], x[2]]; });
     liste.slice(0, 30).forEach(function (x) {
       var a = document.createElement('a');
       a.href = basis + x[1][0];

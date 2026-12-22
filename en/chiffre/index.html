@@ -242,6 +242,8 @@ math[display="block"]{margin:10px 0}
 <a class="unterseite" href="brecher.html">Background</a>
 <a class="rubrik" href="#oeffentlich">Public keys (teaching version)</a>
 <a class="unterseite" href="oeffentlich.html">Background</a>
+<a class="rubrik" href="#block">Block cipher AES (teaching version)</a>
+<a class="unterseite" href="block.html">Background</a>
 <a class="rubrik" href="#sammlung">Collection of historical ciphertexts</a>
 <a class="rubrik" href="#werkzeuge">Command line</a>
 <a class="rubrik" href="#einsatz">Usage matrix in the framework</a>
@@ -531,6 +533,26 @@ BigInteger geheim = k.diffieHellman(BigInteger.valueOf(3), k.mal(BigInteger.valu
   <div class="hinweis"><b>Teaching version – not for protecting real data:</b> no padding (OAEP, PSS), signature without hash, not constant-time and not hardened against side channels.</div>
 </div>
 
+<!-- =============================================================== BLOCK -->
+<h2 id="block">Block cipher AES (teaching version) <span class="paket">envisionz.chiffre.block</span></h2>
+
+<div class="karte">
+  <h3><code>Aes</code> <span class="paket">NEW 2026-12-22</span></h3>
+  <p class="zweck">AES per FIPS 197 with keys of 128, 192 and 256 bits: the field GF(2⁸), computed S-box, key expansion, encryption and decryption of a block, the state at the start of each round; modes ECB, CBC and CTR. <a class="vertiefung" href="block.html">Background, formulas and checks →</a></p>
+  <div class="gitter">
+    <div class="feld"><h4>Methods</h4><ul class="meth">
+      <li><code>new Aes(key)</code>, <code>verschluessele</code>, <code>entschluessele</code>, <code>verlauf</code>, <code>runden</code></li>
+      <li><code>ecb</code>, <code>cbc(data, iv, encrypt)</code>, <code>ctr(data, counter)</code>; <code>Aes.mal</code>, <code>kehrwert</code>, <code>sbox</code>, <code>erweitere</code></li></ul></div>
+    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip frei">ready, no callers outside the probes yet</span></div>
+      <h4 style="margin-top:10px">What for</h4><p>Follow a modern block cipher step by step and see the weakness of ECB.</p></div>
+  </div>
+  <div class="bsp"><h4>Example – FIPS 197, appendix C.1</h4>
+<pre><code>Aes a = new Aes(HexFormat.of().parseHex("000102030405060708090a0b0c0d0e0f"));
+byte[] c = a.verschluessele(HexFormat.of().parseHex("00112233445566778899aabbccddeeff"));
+// 69c4e0d86a7b0430d8cdb78070b4c55a</code></pre></div>
+  <div class="hinweis"><b>Teaching version – not for protecting real data:</b> S-box as a table (access times through the cache), no authenticity check, no padding.</div>
+</div>
+
 <!-- =============================================================== COLLECTION -->
 <h2 id="sammlung">Collection of historical ciphertexts <span class="paket">envisionz.chiffre.sammlung</span></h2>
 
@@ -673,22 +695,75 @@ envisionz-framework-chiffre · 93 source files in 6 packages · technical overvi
     s.onload = weiter;
     document.head.appendChild(s);
   }
+  // GEAENDERT 2026-12-22 (IT7): BM25F ueber Titel (Gewicht 5) und Text, k1 1,2,
+  // b 0,75; ein Suchwort genuegt und steht fuer alle Woerter, die mit ihm beginnen,
+  // als ein Begriff (Haeufigkeit summiert, n = Seiten mit irgendeinem davon).
+  // Dieselbe Rechnung wie Suche.java in app-doku
+  // (envisionz.math.text.Bm25). Vorher: alle Woerter, Titel 10, Text 1.
+  var GRENZE = /[^\p{L}\p{N}_]+/u, IX = null;
+  // Woerterbuecher ohne Prototyp: ein Wort wie "constructor" traefe sonst eine geerbte Eigenschaft
+  function leer() { return Object.create(null); }
+  function zaehle(t, w, c) { t[w] = (t[w] || 0) + c; }
+  function baue() {
+    var S = window.SUCHE, n = S.length, sT = 0, sX = 0, ix = { n: n, t: [], x: [], lt: [], lx: [], seiten: leer() };
+    S.forEach(function (e, i) {
+      var t = leer(), x = leer(), a = 0, b = 0;
+      e[1].toLowerCase().split(GRENZE).forEach(function (w) {
+        if (w.length >= 3) { zaehle(t, w, 1); a++; }
+      });
+      e[3].split(' ').forEach(function (z) {
+        if (!z) { return; }
+        var k = z.lastIndexOf(':'), r = z.slice(k + 1), w = z, c = 1;
+        if (k > 0 && /^[0-9]{1,7}$/.test(r) && +r >= 1) { w = z.slice(0, k); c = +r; }
+        zaehle(x, w, c); b += c;
+      });
+      ix.t.push(t); ix.x.push(x); ix.lt.push(a); ix.lx.push(b); sT += a; sX += b;
+      var da = leer();
+      Object.keys(t).concat(Object.keys(x)).forEach(function (w) {
+        if (da[w]) { return; }
+        da[w] = 1;
+        (ix.seiten[w] = ix.seiten[w] || []).push(i);
+      });
+    });
+    ix.mT = n ? sT / n : 0; ix.mX = n ? sX / n : 0;
+    ix.woerter = Object.keys(ix.seiten).sort();
+    return ix;
+  }
+  function beitrag(ws, i, df) {
+    var ix = IX, ft = 0, fx = 0;
+    ws.forEach(function (w) { ft += ix.t[i][w] || 0; fx += ix.x[i][w] || 0; });
+    var nt = ix.mT > 0 ? 0.25 + 0.75 * ix.lt[i] / ix.mT : 1, nx = ix.mX > 0 ? 0.25 + 0.75 * ix.lx[i] / ix.mX : 1;
+    var tf = 5 * ft / nt + fx / nx;
+    return tf > 0 ? Math.log(1 + (ix.n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2) : 0;
+  }
   function suche() {
-    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
-                      .filter(function (w) { return w.length >= 2; });
+    var q = [];
+    feld.value.toLowerCase().split(GRENZE).forEach(function (w) {
+      if (w.length >= 2 && q.indexOf(w) < 0) { q.push(w); }
+    });
     aus.textContent = '';
     if (!q.length || !window.SUCHE) { return; }
-    var liste = [];
-    window.SUCHE.forEach(function (e) {
-      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
-      for (var i = 0; i < q.length; i++) {
-        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
-        if (!imTitel && !imText) { return; }
-        punkte += imTitel ? 10 : 1;
+    if (!IX) { IX = baue(); }
+    var summe = leer();
+    q.forEach(function (x) {
+      var W = IX.woerter, lo = 0, hi = W.length, gruppe = leer(), df = 0;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (W[m] < x) { lo = m + 1; } else { hi = m; } }
+      for (var k = lo; k < W.length && W[k].lastIndexOf(x, 0) === 0; k++) {
+        IX.seiten[W[k]].forEach(function (i) {
+          if (!gruppe[i]) { gruppe[i] = []; df++; }
+          gruppe[i].push(W[k]);
+        });
       }
-      liste.push([punkte, e]);
+      Object.keys(gruppe).forEach(function (i) {
+        summe[i] = (summe[i] || 0) + beitrag(gruppe[i], +i, df);
+      });
     });
-    liste.sort(function (a, b) { return b[0] - a[0]; });
+    var liste = [];
+    Object.keys(summe).forEach(function (i) {
+      if (summe[i] > 0) { liste.push([summe[i], +i, window.SUCHE[i]]); }
+    });
+    liste.sort(function (a, b) { return a[0] !== b[0] ? b[0] - a[0] : a[1] - b[1]; });
+    liste = liste.map(function (x) { return [x[0], x[2]]; });
     liste.slice(0, 30).forEach(function (x) {
       var a = document.createElement('a');
       a.href = basis + x[1][0];

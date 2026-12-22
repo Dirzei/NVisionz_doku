@@ -301,11 +301,11 @@ math[display="block"]{margin:10px 0}
 <header class="titel">
   <div class="modul">envisionz-app-satelliten · How to use</div>
   <h1>Using Satellites</h1>
-  <p class="unter">How-to page, as of 19 Dec 2026. How to load or fetch orbits, set place and time, look at sky, ground track and passes, position an observation file and save images, tables and films. The pictures are screenshots of the app with the files of the example collection.</p>
+  <p class="unter">How-to page, as of 22 Dec 2026. How to load or fetch orbits, set place and time, look at sky, ground track and passes, position an observation file and save images, tables and films. The pictures are screenshots of the app with the files of the example collection.</p>
 </header>
 
 <h2 id="fenster">The window</h2>
-<p class="einl">Open the app from the <i>Applications</i> menu with <i>Satelliten</i> or with <code>Alt</code>+<code>H</code>. On the left is the sidebar with six cards, next to it the chosen card, on the right the four views as tabs, at the bottom the status line.</p>
+<p class="einl">Open the app from the <i>Applications</i> menu with <i>Satelliten</i> or with <code>Alt</code>+<code>H</code>. On the left is the sidebar with six cards, next to it the chosen card, on the right the five views as tabs, at the bottom the status line.</p>
 <figure><img src="../../bilder/app-satelliten/himmel_en.png" alt="The window of the Satellites app: on the left the Time card with time field, buttons and film, on the right the sky plot with 38 satellites coloured by system, with their paths and the elevation mask as a dashed circle."><figcaption>Sky above the station on 30 May 2025, 12:00 UTC: 38 satellites above the 10° mask, with their paths one hour before and after.</figcaption></figure>
 
 <h2 id="leiste">The sidebar</h2>
@@ -337,6 +337,16 @@ math[display="block"]{margin:10px 0}
   <li><b>Systems:</b> one check box per system in the colour it is drawn in. The elevation mask applies to sky, passes, visibility area and positioning. Below it you choose whether the ground track shows one satellite or all above the mask, and how long it is.</li>
 </ul>
 <figure><img src="../../bilder/app-satelliten/karte_en.png" alt="Ground track view: world map with coastlines, the night side grey, the sub-satellite points of 130 satellites with their names, one track as a sine-like line and the own location as a red dot."><figcaption>Ground track at the same time: sub-satellite points of all satellites with a valid orbit, night in grey, the track of a Galileo satellite.</figcaption></figure>
+
+<h2 id="erde3d">Earth 3D</h2>
+<p class="einl">The <b>Earth 3D</b> tab shows the Earth as a globe from outside, with all satellites of the chosen systems and their orbits.</p>
+<ul>
+  <li><b>Turning and zooming:</b> dragging with the mouse turns the globe, the mouse wheel zooms in or out. The view is a parallel projection; whatever lies behind the Earth appears faint.</li>
+  <li><b>Day and night:</b> it is light where the Sun is above the horizon. Down to 6° below it, civil twilight, the light fades gradually into the night colour. A satellite in the Earth's shadow is drawn as a hollow circle.</li>
+  <li><b>Orbits:</b> in the <i>Systems</i> card choose <i>inertial</i> or <i>Earth-fixed</i>. Inertial turns each position back by the Earth's rotation since the shown time; this gives the closed orbital ellipses and shows the orbital planes of the systems. Earth-fixed shows the positions over the rotating Earth, loops that match the ground track. For each satellite one orbital period around the shown time is drawn. Without the tick at <i>orbits of all satellites</i> only the orbit of the selected one appears.</li>
+  <li><b>Profile:</b> a click on a satellite selects it, and the panel next to the globe shows what the loaded orbits say about it: file, sub-satellite point and height, speed, orbit type, semi-major axis, eccentricity, inclination and period, direction and range from the own site, illumination, clock offset and group delay, the next pass. The orbital elements are computed from the position and velocity of this moment, not taken from a table. A click into empty space clears the selection.</li>
+</ul>
+<figure><img src="../../bilder/app-satelliten/erde3d_en.png" alt="Earth 3D view: the Earth as a globe against a dark background, lit on the left, the night side on the right, around it the orbits of 130 satellites in the colours of their systems; one Galileo satellite is circled, next to it its profile with height, orbital elements and view from the site."><figcaption>The same time, looking at Asia with the day–night boundary. Orbits inertial; E11 is selected, at 23,219 km height with a period of 14 h 05 min.</figcaption></figure>
 
 <h2 id="ueberfluege">Passes</h2>
 <p>The <b>Passes</b> tab computes for 24 hours from the set time when each satellite rises above the mask, when it is highest and when it sets. Each bar is one pass, the tick inside it the highest point. The table below gives the same times; a click on a row sets the time to the highest point, and sky and ground track follow. Where no orbits are loaded the plot is grey and labelled; a pass that begins or ends there shows “…” in the table.</p>
@@ -460,22 +470,75 @@ math[display="block"]{margin:10px 0}
     s.onload = weiter;
     document.head.appendChild(s);
   }
+  // GEAENDERT 2026-12-22 (IT7): BM25F ueber Titel (Gewicht 5) und Text, k1 1,2,
+  // b 0,75; ein Suchwort genuegt und steht fuer alle Woerter, die mit ihm beginnen,
+  // als ein Begriff (Haeufigkeit summiert, n = Seiten mit irgendeinem davon).
+  // Dieselbe Rechnung wie Suche.java in app-doku
+  // (envisionz.math.text.Bm25). Vorher: alle Woerter, Titel 10, Text 1.
+  var GRENZE = /[^\p{L}\p{N}_]+/u, IX = null;
+  // Woerterbuecher ohne Prototyp: ein Wort wie "constructor" traefe sonst eine geerbte Eigenschaft
+  function leer() { return Object.create(null); }
+  function zaehle(t, w, c) { t[w] = (t[w] || 0) + c; }
+  function baue() {
+    var S = window.SUCHE, n = S.length, sT = 0, sX = 0, ix = { n: n, t: [], x: [], lt: [], lx: [], seiten: leer() };
+    S.forEach(function (e, i) {
+      var t = leer(), x = leer(), a = 0, b = 0;
+      e[1].toLowerCase().split(GRENZE).forEach(function (w) {
+        if (w.length >= 3) { zaehle(t, w, 1); a++; }
+      });
+      e[3].split(' ').forEach(function (z) {
+        if (!z) { return; }
+        var k = z.lastIndexOf(':'), r = z.slice(k + 1), w = z, c = 1;
+        if (k > 0 && /^[0-9]{1,7}$/.test(r) && +r >= 1) { w = z.slice(0, k); c = +r; }
+        zaehle(x, w, c); b += c;
+      });
+      ix.t.push(t); ix.x.push(x); ix.lt.push(a); ix.lx.push(b); sT += a; sX += b;
+      var da = leer();
+      Object.keys(t).concat(Object.keys(x)).forEach(function (w) {
+        if (da[w]) { return; }
+        da[w] = 1;
+        (ix.seiten[w] = ix.seiten[w] || []).push(i);
+      });
+    });
+    ix.mT = n ? sT / n : 0; ix.mX = n ? sX / n : 0;
+    ix.woerter = Object.keys(ix.seiten).sort();
+    return ix;
+  }
+  function beitrag(ws, i, df) {
+    var ix = IX, ft = 0, fx = 0;
+    ws.forEach(function (w) { ft += ix.t[i][w] || 0; fx += ix.x[i][w] || 0; });
+    var nt = ix.mT > 0 ? 0.25 + 0.75 * ix.lt[i] / ix.mT : 1, nx = ix.mX > 0 ? 0.25 + 0.75 * ix.lx[i] / ix.mX : 1;
+    var tf = 5 * ft / nt + fx / nx;
+    return tf > 0 ? Math.log(1 + (ix.n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2) : 0;
+  }
   function suche() {
-    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
-                      .filter(function (w) { return w.length >= 2; });
+    var q = [];
+    feld.value.toLowerCase().split(GRENZE).forEach(function (w) {
+      if (w.length >= 2 && q.indexOf(w) < 0) { q.push(w); }
+    });
     aus.textContent = '';
     if (!q.length || !window.SUCHE) { return; }
-    var liste = [];
-    window.SUCHE.forEach(function (e) {
-      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
-      for (var i = 0; i < q.length; i++) {
-        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
-        if (!imTitel && !imText) { return; }
-        punkte += imTitel ? 10 : 1;
+    if (!IX) { IX = baue(); }
+    var summe = leer();
+    q.forEach(function (x) {
+      var W = IX.woerter, lo = 0, hi = W.length, gruppe = leer(), df = 0;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (W[m] < x) { lo = m + 1; } else { hi = m; } }
+      for (var k = lo; k < W.length && W[k].lastIndexOf(x, 0) === 0; k++) {
+        IX.seiten[W[k]].forEach(function (i) {
+          if (!gruppe[i]) { gruppe[i] = []; df++; }
+          gruppe[i].push(W[k]);
+        });
       }
-      liste.push([punkte, e]);
+      Object.keys(gruppe).forEach(function (i) {
+        summe[i] = (summe[i] || 0) + beitrag(gruppe[i], +i, df);
+      });
     });
-    liste.sort(function (a, b) { return b[0] - a[0]; });
+    var liste = [];
+    Object.keys(summe).forEach(function (i) {
+      if (summe[i] > 0) { liste.push([summe[i], +i, window.SUCHE[i]]); }
+    });
+    liste.sort(function (a, b) { return a[0] !== b[0] ? b[0] - a[0] : a[1] - b[1]; });
+    liste = liste.map(function (x) { return [x[0], x[2]]; });
     liste.slice(0, 30).forEach(function (x) {
       var a = document.createElement('a');
       a.href = basis + x[1][0];

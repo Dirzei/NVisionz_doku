@@ -403,6 +403,13 @@ math[display="block"]{margin:10px 0}
 <p>The bit per band is not a refinement: <a href="rice.html">Rice</a> needs at least one bit per value, and a pure tone occupies few of two dozen bands. Silence costs one byte per frame and channel.</p>
 <p>The decoder limits the result to the value range of the word width, because the noise can lift a full-scale source above it.</p>
 
+<h2 id="ratenwahl">Rate selection with the distortion measure of the test bench</h2>
+<p>The quality level shifts the threshold of the codec's own simplified hearing model; which level a passage <i>needs</i> that model does not say. Rate selection uses the measure with which the test bench judges a method instead: the <b>noise-to-mask ratio</b> (NMR) per block, measured on the decoded signal against the original. The stream format does not change – the level only chooses the step sizes, and those are stored per band in the frame anyway. The only new thing is that the encoder can take its own level per frame.</p>
+<p><b>Blocks and frames.</b> Measurement is in blocks of the raster length <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>M</mi><mo>=</mo><mn>1024</mn></mrow><annotation encoding="application/x-tex">M = 1024</annotation></semantics></math> without overlap, per block the larger value over the channels; silent blocks (more than 40 dB below the peak) are not measured by the test bench. Because of the MDCT overlap, block <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi></mrow><annotation encoding="application/x-tex">w</annotation></semantics></math> arises from frames <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi></mrow><annotation encoding="application/x-tex">w</annotation></semantics></math> and <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi><mo>+</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">w+1</annotation></semantics></math>. The computation per block is the same as in the test bench's overall value, only not summarised there – mean and peak over the blocks are exactly the previous figures.</p>
+<p><b>Distortion limit.</b> All frames start at level 0. After each encoding the stream is decoded and measured; where a block exceeds the target, both frames that produce it go up one level. This ends when no block misses, when the frames at all missed blocks stand at level 9, or after eleven rounds. Since every round only raises, the procedure is finite and no frame ends higher than a missed block near it asked for. In the probe (0.5 s silence, 0.5 s loud noise, 0.5 s quiet noise with a tone) target 0 dB holds in every block (peak −0.05 dB after eight rounds, levels 0 to 7) with 13,982 bytes; the lowest uniform level that holds the target is 7 with 20,545 bytes.</p>
+<p><b>Rate limit.</b> Conversely <code>unterGroesse</code> looks for the highest uniform level whose stream fits a limit in bytes, from level 9 downwards; if not even level 0 fits, level 0 is returned with the note “not reached”. Both ways return the measured NMR per block, so the choice stays traceable.</p>
+<div class="hinweis"><b>Limit:</b> The test bench's NMR knows no threshold in quiet and no tonality and has no absolute threshold. Pure tones lie between 4 and 12 dB at every level, and the block in which loud noise turns into a quiet tone measures 54 to 67 dB – the target is a comparative measure, not a statement about audibility.</div>
+
 <h2 id="folgt">What follows</h2>
 <ul>
   <li><b>The overall checksum in the header refers to the source.</b> The decoder cannot recompute it and does not compare it for this method.</li>
@@ -429,6 +436,8 @@ math[display="block"]{margin:10px 0}
   <li><b>Attack</b>: an onset at sample 24,100 makes exactly frame 24 short; the error in the 450 samples before it is about 24 times smaller with short frames than without.</li>
   <li><b>Damaged streams</b>: strict mode aborts; in lenient mode exactly the range of the frame is missing. 300 frames with a valid CRC but corrupted content never end in anything but a rejection or a signal.</li>
 </ul>
+
+<p>The <code>Ratenwahlprobe</code> (25 checks, RW-01 to RW-07) checks the level per frame byte for byte against the uniform level, the effect on exactly the blocks of the raised frames, the block values against the overall value of the test bench, both limits with reachable and unreachable targets, and the rejections.</p>
 
 <h2 id="grenzen">Limits</h2>
 <ul>
@@ -538,22 +547,75 @@ math[display="block"]{margin:10px 0}
     s.onload = weiter;
     document.head.appendChild(s);
   }
+  // GEAENDERT 2026-12-22 (IT7): BM25F ueber Titel (Gewicht 5) und Text, k1 1,2,
+  // b 0,75; ein Suchwort genuegt und steht fuer alle Woerter, die mit ihm beginnen,
+  // als ein Begriff (Haeufigkeit summiert, n = Seiten mit irgendeinem davon).
+  // Dieselbe Rechnung wie Suche.java in app-doku
+  // (envisionz.math.text.Bm25). Vorher: alle Woerter, Titel 10, Text 1.
+  var GRENZE = /[^\p{L}\p{N}_]+/u, IX = null;
+  // Woerterbuecher ohne Prototyp: ein Wort wie "constructor" traefe sonst eine geerbte Eigenschaft
+  function leer() { return Object.create(null); }
+  function zaehle(t, w, c) { t[w] = (t[w] || 0) + c; }
+  function baue() {
+    var S = window.SUCHE, n = S.length, sT = 0, sX = 0, ix = { n: n, t: [], x: [], lt: [], lx: [], seiten: leer() };
+    S.forEach(function (e, i) {
+      var t = leer(), x = leer(), a = 0, b = 0;
+      e[1].toLowerCase().split(GRENZE).forEach(function (w) {
+        if (w.length >= 3) { zaehle(t, w, 1); a++; }
+      });
+      e[3].split(' ').forEach(function (z) {
+        if (!z) { return; }
+        var k = z.lastIndexOf(':'), r = z.slice(k + 1), w = z, c = 1;
+        if (k > 0 && /^[0-9]{1,7}$/.test(r) && +r >= 1) { w = z.slice(0, k); c = +r; }
+        zaehle(x, w, c); b += c;
+      });
+      ix.t.push(t); ix.x.push(x); ix.lt.push(a); ix.lx.push(b); sT += a; sX += b;
+      var da = leer();
+      Object.keys(t).concat(Object.keys(x)).forEach(function (w) {
+        if (da[w]) { return; }
+        da[w] = 1;
+        (ix.seiten[w] = ix.seiten[w] || []).push(i);
+      });
+    });
+    ix.mT = n ? sT / n : 0; ix.mX = n ? sX / n : 0;
+    ix.woerter = Object.keys(ix.seiten).sort();
+    return ix;
+  }
+  function beitrag(ws, i, df) {
+    var ix = IX, ft = 0, fx = 0;
+    ws.forEach(function (w) { ft += ix.t[i][w] || 0; fx += ix.x[i][w] || 0; });
+    var nt = ix.mT > 0 ? 0.25 + 0.75 * ix.lt[i] / ix.mT : 1, nx = ix.mX > 0 ? 0.25 + 0.75 * ix.lx[i] / ix.mX : 1;
+    var tf = 5 * ft / nt + fx / nx;
+    return tf > 0 ? Math.log(1 + (ix.n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2) : 0;
+  }
   function suche() {
-    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
-                      .filter(function (w) { return w.length >= 2; });
+    var q = [];
+    feld.value.toLowerCase().split(GRENZE).forEach(function (w) {
+      if (w.length >= 2 && q.indexOf(w) < 0) { q.push(w); }
+    });
     aus.textContent = '';
     if (!q.length || !window.SUCHE) { return; }
-    var liste = [];
-    window.SUCHE.forEach(function (e) {
-      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
-      for (var i = 0; i < q.length; i++) {
-        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
-        if (!imTitel && !imText) { return; }
-        punkte += imTitel ? 10 : 1;
+    if (!IX) { IX = baue(); }
+    var summe = leer();
+    q.forEach(function (x) {
+      var W = IX.woerter, lo = 0, hi = W.length, gruppe = leer(), df = 0;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (W[m] < x) { lo = m + 1; } else { hi = m; } }
+      for (var k = lo; k < W.length && W[k].lastIndexOf(x, 0) === 0; k++) {
+        IX.seiten[W[k]].forEach(function (i) {
+          if (!gruppe[i]) { gruppe[i] = []; df++; }
+          gruppe[i].push(W[k]);
+        });
       }
-      liste.push([punkte, e]);
+      Object.keys(gruppe).forEach(function (i) {
+        summe[i] = (summe[i] || 0) + beitrag(gruppe[i], +i, df);
+      });
     });
-    liste.sort(function (a, b) { return b[0] - a[0]; });
+    var liste = [];
+    Object.keys(summe).forEach(function (i) {
+      if (summe[i] > 0) { liste.push([summe[i], +i, window.SUCHE[i]]); }
+    });
+    liste.sort(function (a, b) { return a[0] !== b[0] ? b[0] - a[0] : a[1] - b[1]; });
+    liste = liste.map(function (x) { return [x[0], x[2]]; });
     liste.slice(0, 30).forEach(function (x) {
       var a = document.createElement('a');
       a.href = basis + x[1][0];

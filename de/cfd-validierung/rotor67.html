@@ -754,6 +754,15 @@ math[display="block"]{margin:10px 0}
 </svg><figcaption>Absoluter Abströmwinkel über der Spanne, dieselben Läufe. Bei 104,5 kPa liegt die Rechnung zwischen 20 und 80 % der Höhe höchstens 2,2° neben der Messung, an Nabe und Spitze 2,7 bzw. 1,7° darunter; bei 102 kPa 0,7 bis 5,5° darunter.</figcaption></figure>
 <p>Bei 104,5 kPa ist der Fehlbetrag im Totaldruck über die Höhe verteilt, zwischen 20 und 45 % der Höhe gut 1 %, darüber 2,2 bis 2,7 %. Die Totaltemperatur trifft die Messung in der Mitte auf 0,3 %; an der Nabe und bei 90 % der Höhe fehlt Arbeit. Der Wirkungsgrad liegt zwischen 50 und 75 % der Höhe 0,03 bis 0,04 unter der Messung, bei 90 % darüber. Bei 102 kPa liegen Totaldruck und Totaltemperatur über die ganze Höhe tiefer, der Abströmwinkel 0,7 bis 5,5° unter der Messung: weniger Umlenkung, weniger Arbeit.</p>
 
+<h3 id="oh">Wandaufgelöst auf dem OH-Netz</h3>
+<p>Derselbe Punkt bei 104,5 kPa ist ein zweites Mal gerechnet, ohne Wandfunktion: k-ω SST bis an die Wand, auf einem OH-Netz mit einer Zelllage um die Schaufel, einem eigenen Block im Spalt und Wandzellen von 5 µm (<a href="../cfd/netz.html">Netz</a>), 954 000 Hexaeder. Gerechnet wurde zuerst in erster Ordnung (1500 Schritte, ohne Konvergenz), dann in zweiter Ordnung mit begrenztem Versatz der Teilungsflächen; dieser Lauf konvergierte nach 2116 Schritten auf 9,9·10⁻⁹ des Bezugs (rund 4,6 Stunden). Der Median von y+ an der Schaufel ist 1,4; 449 von 16 352 Wandflächen liegen über 5.</p>
+<table>
+  <tr><th>Rechnung bei 104,5 kPa</th><th>Massenstrom in kg/s</th><th>Druckverhältnis</th><th>gemessen</th><th>Temperaturverhältnis</th><th>gemessen</th><th>Wirkungsgrad</th><th>gemessen</th></tr>
+  <tr><td>Wandfunktion, Passagennetz</td><td>33,93</td><td>1,608</td><td>1,666</td><td>1,157</td><td>1,171</td><td>0,926</td><td>0,922</td></tr>
+  <tr><td>wandaufgelöst, OH-Netz</td><td>34,10</td><td>1,642</td><td>1,660</td><td>1,162</td><td>1,169</td><td>0,939</td><td>0,924</td></tr>
+</table>
+<p>Der Fehlbetrag im Druckverhältnis sinkt von 3,5 auf 1,1 %, der im Temperaturverhältnis von 1,2 auf 0,6 %: die fehlende Arbeit ist zum größeren Teil eine Folge der Wandfunktion und des gröberen Netzes. Der Wirkungsgrad liegt jetzt 0,015 über der Messung, der Verlust ist also zu klein. Über die Höhe weicht der Totaldruck im Mittel um 0,7 % ab, die Totaltemperatur um 0,5 %, der Abströmwinkel um 1,5°. Der Massenstrom liegt mit 34,10 kg/s näher an der gemessenen Sperre (34,96 kg/s) als auf dem Passagennetz.</p>
+
 <h3>Der Weg zu diesem Fall</h3>
 <table>
   <tr><th>Schritt</th><th>Befund oder Änderung</th><th>Wirkung</th></tr>
@@ -773,7 +782,7 @@ math[display="block"]{margin:10px 0}
 <h3>Was offen ist</h3>
 <ul>
   <li>Die Kennlinie zur Pumpgrenze hin. Vorgesehen ist ein vorgegebener Massenstrom am Austritt statt des Gegendrucks (<a href="../cfd/raender.html#flussauslass">Massenstrom am Austritt</a>), mit dem sich Punkte bei 33,5 und 32,5 kg/s anfahren lassen.</li>
-  <li>Die fehlende Arbeit: bei 104,5 kPa 1,2 % im Temperaturverhältnis, an Nabe und Spitze am meisten.</li>
+  <li>Die fehlende Arbeit: bei 104,5 kPa 1,2 % im Temperaturverhältnis, an Nabe und Spitze am meisten. Wandaufgelöst auf dem OH-Netz sind es 0,6 % (<a href="#oh">oben</a>); offen ist, warum dort der Verlust zu klein ist.</li>
   <li>Die Sperrgrenze der Rechnung ist nicht gerechnet; sie liegt nach den beiden Punkten unter der gemessenen.</li>
   <li>Die Messung mit dem Laser-Anemometer in der Passage (Stoßlage, Relativmachzahl) ist noch nicht verglichen.</li>
 </ul>
@@ -900,22 +909,75 @@ math[display="block"]{margin:10px 0}
     s.onload = weiter;
     document.head.appendChild(s);
   }
+  // GEAENDERT 2026-12-22 (IT7): BM25F ueber Titel (Gewicht 5) und Text, k1 1,2,
+  // b 0,75; ein Suchwort genuegt und steht fuer alle Woerter, die mit ihm beginnen,
+  // als ein Begriff (Haeufigkeit summiert, n = Seiten mit irgendeinem davon).
+  // Dieselbe Rechnung wie Suche.java in app-doku
+  // (envisionz.math.text.Bm25). Vorher: alle Woerter, Titel 10, Text 1.
+  var GRENZE = /[^\p{L}\p{N}_]+/u, IX = null;
+  // Woerterbuecher ohne Prototyp: ein Wort wie "constructor" traefe sonst eine geerbte Eigenschaft
+  function leer() { return Object.create(null); }
+  function zaehle(t, w, c) { t[w] = (t[w] || 0) + c; }
+  function baue() {
+    var S = window.SUCHE, n = S.length, sT = 0, sX = 0, ix = { n: n, t: [], x: [], lt: [], lx: [], seiten: leer() };
+    S.forEach(function (e, i) {
+      var t = leer(), x = leer(), a = 0, b = 0;
+      e[1].toLowerCase().split(GRENZE).forEach(function (w) {
+        if (w.length >= 3) { zaehle(t, w, 1); a++; }
+      });
+      e[3].split(' ').forEach(function (z) {
+        if (!z) { return; }
+        var k = z.lastIndexOf(':'), r = z.slice(k + 1), w = z, c = 1;
+        if (k > 0 && /^[0-9]{1,7}$/.test(r) && +r >= 1) { w = z.slice(0, k); c = +r; }
+        zaehle(x, w, c); b += c;
+      });
+      ix.t.push(t); ix.x.push(x); ix.lt.push(a); ix.lx.push(b); sT += a; sX += b;
+      var da = leer();
+      Object.keys(t).concat(Object.keys(x)).forEach(function (w) {
+        if (da[w]) { return; }
+        da[w] = 1;
+        (ix.seiten[w] = ix.seiten[w] || []).push(i);
+      });
+    });
+    ix.mT = n ? sT / n : 0; ix.mX = n ? sX / n : 0;
+    ix.woerter = Object.keys(ix.seiten).sort();
+    return ix;
+  }
+  function beitrag(ws, i, df) {
+    var ix = IX, ft = 0, fx = 0;
+    ws.forEach(function (w) { ft += ix.t[i][w] || 0; fx += ix.x[i][w] || 0; });
+    var nt = ix.mT > 0 ? 0.25 + 0.75 * ix.lt[i] / ix.mT : 1, nx = ix.mX > 0 ? 0.25 + 0.75 * ix.lx[i] / ix.mX : 1;
+    var tf = 5 * ft / nt + fx / nx;
+    return tf > 0 ? Math.log(1 + (ix.n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2) : 0;
+  }
   function suche() {
-    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
-                      .filter(function (w) { return w.length >= 2; });
+    var q = [];
+    feld.value.toLowerCase().split(GRENZE).forEach(function (w) {
+      if (w.length >= 2 && q.indexOf(w) < 0) { q.push(w); }
+    });
     aus.textContent = '';
     if (!q.length || !window.SUCHE) { return; }
-    var liste = [];
-    window.SUCHE.forEach(function (e) {
-      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
-      for (var i = 0; i < q.length; i++) {
-        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
-        if (!imTitel && !imText) { return; }
-        punkte += imTitel ? 10 : 1;
+    if (!IX) { IX = baue(); }
+    var summe = leer();
+    q.forEach(function (x) {
+      var W = IX.woerter, lo = 0, hi = W.length, gruppe = leer(), df = 0;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (W[m] < x) { lo = m + 1; } else { hi = m; } }
+      for (var k = lo; k < W.length && W[k].lastIndexOf(x, 0) === 0; k++) {
+        IX.seiten[W[k]].forEach(function (i) {
+          if (!gruppe[i]) { gruppe[i] = []; df++; }
+          gruppe[i].push(W[k]);
+        });
       }
-      liste.push([punkte, e]);
+      Object.keys(gruppe).forEach(function (i) {
+        summe[i] = (summe[i] || 0) + beitrag(gruppe[i], +i, df);
+      });
     });
-    liste.sort(function (a, b) { return b[0] - a[0]; });
+    var liste = [];
+    Object.keys(summe).forEach(function (i) {
+      if (summe[i] > 0) { liste.push([summe[i], +i, window.SUCHE[i]]); }
+    });
+    liste.sort(function (a, b) { return a[0] !== b[0] ? b[0] - a[0] : a[1] - b[1]; });
+    liste = liste.map(function (x) { return [x[0], x[2]]; });
     liste.slice(0, 30).forEach(function (x) {
       var a = document.createElement('a');
       a.href = basis + x[1][0];

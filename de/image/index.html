@@ -206,6 +206,8 @@ math[display="block"]{margin:10px 0}
 <a class="unterseite" href="glaettung.html">Hintergrund</a>
 <a class="rubrik" href="#tomographie">Computertomographie</a>
 <a class="unterseite" href="tomographie.html">Tomographie</a>
+<a class="rubrik" href="#bildmessung">Bildmessverfahren</a>
+<a class="unterseite" href="bildmessung.html">Bildmessung</a>
 <a class="rubrik" href="#einsatz">Einsatzmatrix im Framework</a>
 <a class="rubrik" href="#referenzen">Referenzen</a>
 <a class="unterseite" href="referenzen.html">Referenzen</a>
@@ -525,6 +527,27 @@ double[][] p = Tomographie.radonGeschlossen(kopf, Tomographie.winkel(180), s);
 double[] bild = Tomographie.rueckprojektion(p, s, 128, Tomographie.Filter.SHEPP_LOGAN);</code></pre></div>
 </div>
 
+<!-- =============================================================== BILDMESSUNG -->
+<h2 id="bildmessung">Bildmessverfahren <span class="paket">envisionz.image</span></h2>
+
+<div class="karte">
+  <h3><code>Canny</code>, <code>Hough</code>, <code>Bildkorrelation</code>, <code>Piv</code>, <code>Abel</code> – messen im Bild <span class="paket">NEU 2026-12-22</span></h3>
+  <p class="zweck">Kanten nach Canny mit Lage auf Bruchteile, Geraden und Kreise nach Hough (Radius fest oder gesucht), digitale Bildkorrelation mit ZNCC und IC-GN erster Ordnung, PIV mit FFT-Korrelation, mehreren Durchgängen, verformten Fenstern und normiertem Mediantest, Abel-Inversion (Zwiebelschalen, Dreipunkt, direkt) mit Suche der Achse. <a class="vertiefung" href="bildmessung.html">Hintergrund, Formeln und Pseudocode →</a></p>
+  <div class="gitter">
+    <div class="feld"><h4>Methoden</h4><ul class="meth">
+      <li><code>Canny.kanten(bild, b, h, σ, unten, oben)</code>, <code>Canny.subpixel(e, x, y)</code></li>
+      <li><code>Hough.geraden(…)</code>, <code>Hough.kreise(maske, b, h, rMin, rMax, …)</code></li>
+      <li><code>Bildkorrelation.messe(…)</code>, <code>feld(f, g, b, h, m, such, schritt, Verfeinerung.ICGN)</code></li>
+      <li><code>Piv.rechne(a, b, breite, hoehe, Einstellung.vorgabe())</code> → <code>Feld</code></li>
+      <li><code>Abel.umkehren(F, Δ, Verfahren.DREIPUNKT)</code>, <code>Abel.mitte(profil)</code>, <code>Abel.bild(…)</code></li></ul></div>
+    <div class="feld"><h4>Eingesetzt in</h4><div class="einsatz"><span class="chip frei">bereit, noch ohne Aufrufer außerhalb der Proben</span></div>
+      <h4 style="margin-top:10px">Wofür</h4><p>Kanten und Formen vermessen, Verformung einer Probe aus Speckle-Aufnahmen, Strömungsfelder aus Partikelbildern, drehsymmetrische Felder (Flamme, Strahl) aus Seitenansichten.</p></div>
+  </div>
+  <div class="bsp"><h4>Beispiel</h4>
+<pre><code>Piv.Feld feld = Piv.rechne(bildA, bildB, breite, hoehe, Piv.Einstellung.vorgabe());
+double[] f = Abel.umkehren(profil, 0.1, Abel.Verfahren.DREIPUNKT);</code></pre></div>
+</div>
+
 <!-- =============================================================== EINSATZ -->
 <h2 id="einsatz">Einsatzmatrix im Framework</h2>
 <p class="einl">Welche Module welche Teile heute nutzen, im Quelltext gezählt (ohne Proben).</p>
@@ -639,22 +662,75 @@ envisionz-framework-image · 12 Klassen in 1 Paket · einzige Abhängigkeit fram
     s.onload = weiter;
     document.head.appendChild(s);
   }
+  // GEAENDERT 2026-12-22 (IT7): BM25F ueber Titel (Gewicht 5) und Text, k1 1,2,
+  // b 0,75; ein Suchwort genuegt und steht fuer alle Woerter, die mit ihm beginnen,
+  // als ein Begriff (Haeufigkeit summiert, n = Seiten mit irgendeinem davon).
+  // Dieselbe Rechnung wie Suche.java in app-doku
+  // (envisionz.math.text.Bm25). Vorher: alle Woerter, Titel 10, Text 1.
+  var GRENZE = /[^\p{L}\p{N}_]+/u, IX = null;
+  // Woerterbuecher ohne Prototyp: ein Wort wie "constructor" traefe sonst eine geerbte Eigenschaft
+  function leer() { return Object.create(null); }
+  function zaehle(t, w, c) { t[w] = (t[w] || 0) + c; }
+  function baue() {
+    var S = window.SUCHE, n = S.length, sT = 0, sX = 0, ix = { n: n, t: [], x: [], lt: [], lx: [], seiten: leer() };
+    S.forEach(function (e, i) {
+      var t = leer(), x = leer(), a = 0, b = 0;
+      e[1].toLowerCase().split(GRENZE).forEach(function (w) {
+        if (w.length >= 3) { zaehle(t, w, 1); a++; }
+      });
+      e[3].split(' ').forEach(function (z) {
+        if (!z) { return; }
+        var k = z.lastIndexOf(':'), r = z.slice(k + 1), w = z, c = 1;
+        if (k > 0 && /^[0-9]{1,7}$/.test(r) && +r >= 1) { w = z.slice(0, k); c = +r; }
+        zaehle(x, w, c); b += c;
+      });
+      ix.t.push(t); ix.x.push(x); ix.lt.push(a); ix.lx.push(b); sT += a; sX += b;
+      var da = leer();
+      Object.keys(t).concat(Object.keys(x)).forEach(function (w) {
+        if (da[w]) { return; }
+        da[w] = 1;
+        (ix.seiten[w] = ix.seiten[w] || []).push(i);
+      });
+    });
+    ix.mT = n ? sT / n : 0; ix.mX = n ? sX / n : 0;
+    ix.woerter = Object.keys(ix.seiten).sort();
+    return ix;
+  }
+  function beitrag(ws, i, df) {
+    var ix = IX, ft = 0, fx = 0;
+    ws.forEach(function (w) { ft += ix.t[i][w] || 0; fx += ix.x[i][w] || 0; });
+    var nt = ix.mT > 0 ? 0.25 + 0.75 * ix.lt[i] / ix.mT : 1, nx = ix.mX > 0 ? 0.25 + 0.75 * ix.lx[i] / ix.mX : 1;
+    var tf = 5 * ft / nt + fx / nx;
+    return tf > 0 ? Math.log(1 + (ix.n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2) : 0;
+  }
   function suche() {
-    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
-                      .filter(function (w) { return w.length >= 2; });
+    var q = [];
+    feld.value.toLowerCase().split(GRENZE).forEach(function (w) {
+      if (w.length >= 2 && q.indexOf(w) < 0) { q.push(w); }
+    });
     aus.textContent = '';
     if (!q.length || !window.SUCHE) { return; }
-    var liste = [];
-    window.SUCHE.forEach(function (e) {
-      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
-      for (var i = 0; i < q.length; i++) {
-        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
-        if (!imTitel && !imText) { return; }
-        punkte += imTitel ? 10 : 1;
+    if (!IX) { IX = baue(); }
+    var summe = leer();
+    q.forEach(function (x) {
+      var W = IX.woerter, lo = 0, hi = W.length, gruppe = leer(), df = 0;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (W[m] < x) { lo = m + 1; } else { hi = m; } }
+      for (var k = lo; k < W.length && W[k].lastIndexOf(x, 0) === 0; k++) {
+        IX.seiten[W[k]].forEach(function (i) {
+          if (!gruppe[i]) { gruppe[i] = []; df++; }
+          gruppe[i].push(W[k]);
+        });
       }
-      liste.push([punkte, e]);
+      Object.keys(gruppe).forEach(function (i) {
+        summe[i] = (summe[i] || 0) + beitrag(gruppe[i], +i, df);
+      });
     });
-    liste.sort(function (a, b) { return b[0] - a[0]; });
+    var liste = [];
+    Object.keys(summe).forEach(function (i) {
+      if (summe[i] > 0) { liste.push([summe[i], +i, window.SUCHE[i]]); }
+    });
+    liste.sort(function (a, b) { return a[0] !== b[0] ? b[0] - a[0] : a[1] - b[1]; });
+    liste = liste.map(function (x) { return [x[0], x[2]]; });
     liste.slice(0, 30).forEach(function (x) {
       var a = document.createElement('a');
       a.href = basis + x[1][0];

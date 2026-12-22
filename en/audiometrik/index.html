@@ -231,6 +231,8 @@ math[display="block"]{margin:10px 0}
 <a class="unterseite" href="nmr.html">NMR</a>
 <a class="rubrik" href="#messstrecke">Measurement chain and report</a>
 <a class="unterseite" href="messstrecke.html">Background</a>
+<a class="rubrik" href="#ton">Loudness, resampling and pitch</a>
+<a class="unterseite" href="lautheit.html">Loudness, resampling, pitch</a>
 <a class="rubrik" href="#werkzeuge">Command line</a>
 <a class="rubrik" href="#einsatz">Usage matrix in the framework</a>
 <a class="rubrik" href="#referenzen">References</a>
@@ -323,11 +325,11 @@ math[display="block"]{margin:10px 0}
 <figure class="kopfbild"><img src="../../bilder/audiometrik/kopf.svg" alt="Bars of the Bark band energies of a generated four-tone signal in dB with the masking threshold as a step line."><figcaption>Computed with <code>Spektren</code>, <code>Barkskala</code> and <code>Fenster</code>: band energies and masking threshold of a generated signal.</figcaption></figure>
 
 <div class="zahlen">
-  <div class="zahl"><b>13</b><span>classes in one package</span></div>
+  <div class="zahl"><b>17</b><span>classes in one package</span></div>
   <div class="zahl"><b>6</b><span>error measures, from “bit-exact” to NMR</span></div>
   <div class="zahl"><b>1</b><span>dependency: framework-math (FFT); no third-party library</span></div>
   <div class="zahl"><b>8192</b><span>samples largest searched offset (default)</span></div>
-  <div class="zahl"><b>8</b><span>probe classes</span></div>
+  <div class="zahl"><b>9</b><span>probe classes</span></div>
 </div>
 
 <h2 id="grundsaetze">Principles of the module</h2>
@@ -451,6 +453,26 @@ Bericht.ergaenze(Path.of("rd.csv"), "128kbps", Messstrecke.bitrateKbps(strombyte
 </div>
 
 <!-- =============================================================== COMMAND LINE -->
+<!-- =============================================================== TON -->
+<h2 id="ton">Loudness, resampling and pitch <span class="paket">envisionz.audiometrik</span></h2>
+
+<div class="karte">
+  <h3><code>Lautheit</code>, <code>Abtastratenwandler</code>, <code>Tonhoehe</code> – measuring one signal</h3>
+  <p class="zweck"><code>Lautheit</code>: K-weighting, gated integrated loudness, momentary and short-term loudness per ITU-R BS.1770-4 and EBU R 128, loudness range per EBU Tech 3342, true peak by 4× oversampling. <code>Abtastratenwandler</code>: conversion by a rational ratio, polyphase with a Kaiser-windowed sinc (default about 90 dB stopband). <code>Tonhoehe</code>: fundamental frequency by YIN with a threshold on the cumulative normalised difference function and parabolic refinement. <a class="vertiefung" href="lautheit.html">Background, formulas and pseudocode →</a></p>
+  <div class="gitter">
+    <div class="feld"><h4>Methods</h4><ul class="meth">
+      <li><code>Lautheit.miss(signal)</code> → <code>Ergebnis(integriert, umfang, truePeak, spitze, momentan, kurzzeit)</code>; <code>integriert(signal[, gewichte])</code>, <code>umfang(signal)</code>, <code>truePeak(signal)</code>, <code>kFilter(fs)</code></li>
+      <li><code>new Abtastratenwandler(von, nach[, nullstellen, abfall, beta])</code>, <code>wandle(double[])</code>, <code>wandle(signal)</code>, <code>ausgabelaenge(n)</code></li>
+      <li><code>Tonhoehe.yin(x, a, w, fs, fMin, fMax, schwelle)</code> → <code>Schaetzung</code>; <code>verlauf(x, fs, fMin, fMax, rahmen, schritt)</code>, <code>differenz</code>, <code>normiert</code></li></ul></div>
+    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip frei">ready, no callers outside the probes yet</span><span class="chip">internal: true peak uses the converter</span></div>
+      <h4 style="margin-top:10px">What for</h4><p>Normalising loudness, checking peaks between samples, bringing signals of different rates together, tracking the pitch of a recording.</p></div>
+  </div>
+  <div class="bsp"><h4>Example – measure a file</h4>
+<pre><code>Audiosignal s = Wavleser.lies(Path.of("stueck.wav"));
+System.out.println(Lautheit.miss(s).text());   // one line: I, LRA, TP, peak
+Audiosignal s48 = new Abtastratenwandler(s.abtastrate(), 48000).wandle(s);</code></pre></div>
+</div>
+
 <h2 id="werkzeuge">Command line <span class="paket">envisionz-commandline-audiometrik · cmd.audiometrik</span></h2>
 
 <div class="karte">
@@ -482,7 +504,7 @@ Audiometrik -ref:a.wav -pruef:b.wav -rahmen:2048 -pegel:ja -abzug:6</code></pre>
 </div>
 
 <footer>
-envisionz-framework-audiometrik · 13 classes · dependency: framework-math · command line: envisionz-commandline-audiometrik (<code>cmd.audiometrik.Audiometrik</code>) · probes: <code>pruefen.cmd --nur framework-audiometrik</code>
+envisionz-framework-audiometrik · 17 classes · dependency: framework-math · command line: envisionz-commandline-audiometrik (<code>cmd.audiometrik.Audiometrik</code>) · probes: <code>pruefen.cmd --nur framework-audiometrik</code>
 </footer>
 </div>
 </main>
@@ -578,22 +600,75 @@ envisionz-framework-audiometrik · 13 classes · dependency: framework-math · c
     s.onload = weiter;
     document.head.appendChild(s);
   }
+  // GEAENDERT 2026-12-22 (IT7): BM25F ueber Titel (Gewicht 5) und Text, k1 1,2,
+  // b 0,75; ein Suchwort genuegt und steht fuer alle Woerter, die mit ihm beginnen,
+  // als ein Begriff (Haeufigkeit summiert, n = Seiten mit irgendeinem davon).
+  // Dieselbe Rechnung wie Suche.java in app-doku
+  // (envisionz.math.text.Bm25). Vorher: alle Woerter, Titel 10, Text 1.
+  var GRENZE = /[^\p{L}\p{N}_]+/u, IX = null;
+  // Woerterbuecher ohne Prototyp: ein Wort wie "constructor" traefe sonst eine geerbte Eigenschaft
+  function leer() { return Object.create(null); }
+  function zaehle(t, w, c) { t[w] = (t[w] || 0) + c; }
+  function baue() {
+    var S = window.SUCHE, n = S.length, sT = 0, sX = 0, ix = { n: n, t: [], x: [], lt: [], lx: [], seiten: leer() };
+    S.forEach(function (e, i) {
+      var t = leer(), x = leer(), a = 0, b = 0;
+      e[1].toLowerCase().split(GRENZE).forEach(function (w) {
+        if (w.length >= 3) { zaehle(t, w, 1); a++; }
+      });
+      e[3].split(' ').forEach(function (z) {
+        if (!z) { return; }
+        var k = z.lastIndexOf(':'), r = z.slice(k + 1), w = z, c = 1;
+        if (k > 0 && /^[0-9]{1,7}$/.test(r) && +r >= 1) { w = z.slice(0, k); c = +r; }
+        zaehle(x, w, c); b += c;
+      });
+      ix.t.push(t); ix.x.push(x); ix.lt.push(a); ix.lx.push(b); sT += a; sX += b;
+      var da = leer();
+      Object.keys(t).concat(Object.keys(x)).forEach(function (w) {
+        if (da[w]) { return; }
+        da[w] = 1;
+        (ix.seiten[w] = ix.seiten[w] || []).push(i);
+      });
+    });
+    ix.mT = n ? sT / n : 0; ix.mX = n ? sX / n : 0;
+    ix.woerter = Object.keys(ix.seiten).sort();
+    return ix;
+  }
+  function beitrag(ws, i, df) {
+    var ix = IX, ft = 0, fx = 0;
+    ws.forEach(function (w) { ft += ix.t[i][w] || 0; fx += ix.x[i][w] || 0; });
+    var nt = ix.mT > 0 ? 0.25 + 0.75 * ix.lt[i] / ix.mT : 1, nx = ix.mX > 0 ? 0.25 + 0.75 * ix.lx[i] / ix.mX : 1;
+    var tf = 5 * ft / nt + fx / nx;
+    return tf > 0 ? Math.log(1 + (ix.n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2) : 0;
+  }
   function suche() {
-    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
-                      .filter(function (w) { return w.length >= 2; });
+    var q = [];
+    feld.value.toLowerCase().split(GRENZE).forEach(function (w) {
+      if (w.length >= 2 && q.indexOf(w) < 0) { q.push(w); }
+    });
     aus.textContent = '';
     if (!q.length || !window.SUCHE) { return; }
-    var liste = [];
-    window.SUCHE.forEach(function (e) {
-      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
-      for (var i = 0; i < q.length; i++) {
-        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
-        if (!imTitel && !imText) { return; }
-        punkte += imTitel ? 10 : 1;
+    if (!IX) { IX = baue(); }
+    var summe = leer();
+    q.forEach(function (x) {
+      var W = IX.woerter, lo = 0, hi = W.length, gruppe = leer(), df = 0;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (W[m] < x) { lo = m + 1; } else { hi = m; } }
+      for (var k = lo; k < W.length && W[k].lastIndexOf(x, 0) === 0; k++) {
+        IX.seiten[W[k]].forEach(function (i) {
+          if (!gruppe[i]) { gruppe[i] = []; df++; }
+          gruppe[i].push(W[k]);
+        });
       }
-      liste.push([punkte, e]);
+      Object.keys(gruppe).forEach(function (i) {
+        summe[i] = (summe[i] || 0) + beitrag(gruppe[i], +i, df);
+      });
     });
-    liste.sort(function (a, b) { return b[0] - a[0]; });
+    var liste = [];
+    Object.keys(summe).forEach(function (i) {
+      if (summe[i] > 0) { liste.push([summe[i], +i, window.SUCHE[i]]); }
+    });
+    liste.sort(function (a, b) { return a[0] !== b[0] ? b[0] - a[0] : a[1] - b[1]; });
+    liste = liste.map(function (x) { return [x[0], x[2]]; });
     liste.slice(0, 30).forEach(function (x) {
       var a = document.createElement('a');
       a.href = basis + x[1][0];

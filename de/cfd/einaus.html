@@ -372,6 +372,7 @@ math[display="block"]{margin:10px 0}
 <p><b>Gmsh</b> (2.2 und 4.1): Volumenelemente werden Zellen, benannte Flächengruppen Ränder. Elemente höherer Ordnung werden abgewiesen, nicht linearisiert.</p>
 <p><b>CGNS</b> (über HDF5): strukturierte Zonen gehen über denselben Bau wie die Blockgitter (unten), unstrukturierte mit linearen Elementen, auch gemischt (<code>MIXED</code>), und mit Polyedern aus <code>NGON_n</code> und <code>NFACE_n</code> (<a href="netz.html#polyeder">Polyeder und duales Netz</a>). Eine Randfläche heißt nach der Randbedingung, die sie über Elementnummern nennt, sonst nach einer Randbedingung über Knoten (alle Knoten der Fläche in der Liste), sonst wie ihr Elementabschnitt. Die Randart folgt dem <code>BCType</code> (Wand, Einlass, Auslass, Fernfeld, Symmetrie; über Familien aufgelöst); ohne Entsprechung bleibt sie offen und wird gemeldet. Knoten mehrerer Zonen verschmelzen, wenn sie näher als <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>9</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-9}</annotation></semantics></math> der Gebietsgröße beieinander liegen. Abgewiesen werden NGON, Elemente höherer Ordnung, Zylinder- und Kugelkoordinaten; periodische und nicht punktgleiche Verbindungen werden als Hinweis genannt, nicht übernommen.</p>
 <p><b>CGNS auf ADF und Wind-US-Gitter (seit 2026-11-26).</b> ADF ist das Knotenbaumformat, auf dem CGNS bis Fassung 2 lag: Namen, Labels und Zeiger stehen als Text fester Breite, die Daten binär in der Zahlenform des Dateikopfs. CGNS auf ADF geht über denselben Bau wie über HDF5; anders ist nur, dass die Abmessungen in ADF schon in Fortran-Ordnung stehen. Das Common File Format von Wind-US (NPARC) liegt ebenfalls auf ADF (Aufbau nach der Formatbeschreibung des NASA Glenn Research Center, <code>grc.nasa.gov/www/winddocs/cff</code>, Stand 2005): je Zone die Koordinaten <code>x</code>, <code>y</code>, <code>z</code>, unter <code>INTERIOR</code> die Zellknoten <code>celp1</code> bis <code>celp8</code> mit der Zellart <code>celtyp</code> (1 Tetraeder, 5 Pyramide, 11 Prisma, 111 Hexaeder) und die Oberflächen über Versatz, Größe, Nummer und Randcode. Die Hexaeder stehen in der gemessenen Datei in Tensorfolge (die Knoten 3 und 4 jeder Seite vertauscht gegen den Umlauf); gedeutet wird je Zelle die Folge, deren sechs Seiten eben sind, sonst ist es ein Netzfehler. Die Randcodes werden zu Randarten (Symmetrie, Wand, Fernfeld, Einlass, Auslass), unbekannte bleiben offen und werden gemeldet. Die Datei nennt keine Längeneinheit; Gitter in Millimetern brauchen <code>-netzskala:0.001</code>. Mehrere Zonen und strukturierte Zonen werden abgewiesen.</p>
+<p><b>VTK Legacy lesen (seit 2026-12-22).</b> Eine Datei, die mit <code># vtk DataFile Version</code> beginnt, ist VTK. Ein <code>UNSTRUCTURED_GRID</code> mit Tetraedern (10), Hexaedern (12), Keilen (13), Pyramiden (14) und Polyedern (42, als Flächenstrom) wird zum Netz, in Text und binär, in der alten Zellform und in der Form ab 5.1. Ränder trägt das Netz selbst nicht. Sie kommen aus der Randdatei, die der eigene Schreiber neben das Netz legt: <code>&lt;stamm&gt;-raender.vtk</code> oder <code>&lt;stamm&gt;_raender.vtk</code>. Das ist ein <code>POLYDATA</code> mit denselben Punkten, je Randfläche einem Polygon, dem Zellwert <code>rand</code> und den Randnamen im Titel. Die Punkte müssen bitgleich übereinstimmen, sonst wird die Randdatei als fremd abgewiesen. Ohne Randdatei landen alle Randflächen im Rand <code>ohne-rand</code>. Flächenzellen im Netz selbst (Dreiecke, Vierecke, Vielecke) werden zu Randflächen, wenn sie einen Zellwert <code>rand</code> tragen; sonst werden sie mit Hinweis übergangen. Ein ebenes Netz aus Dreiecken und Vierecken wird wie bei Gmsh zur Zellschicht, Linien mit <code>rand</code> zu Randflächen. Strukturierte Gitter (<code>STRUCTURED_GRID</code>, <code>RECTILINEAR_GRID</code>, <code>STRUCTURED_POINTS</code>) werden zu Hexaedern mit den Seiten <code>i-min</code> bis <code>k-max</code>. Zellen höherer Ordnung und andere Arten werden abgewiesen. Jede Anzahl aus der Datei wird gegen die Datei geprüft: Knotenzahl je Zellart, Flächen- und Knotenzahlen des Polyederstroms, ganzzahlige Randnummern im Bereich des Titels.</p>
 
 <h2 id="bloecke">Blockgitter: PLOT3D und das Verschmelzen</h2>
 <p>Ein strukturierter Block mit <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>n</mi></mrow><mrow><mi>i</mi></mrow></msub><mo>×</mo><msub><mrow><mi>n</mi></mrow><mrow><mi>j</mi></mrow></msub><mo>×</mo><msub><mrow><mi>n</mi></mrow><mrow><mi>k</mi></mrow></msub></mrow><annotation encoding="application/x-tex">n_i \times n_j \times n_k</annotation></semantics></math> Knoten ergibt <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><msub><mrow><mi>n</mi></mrow><mrow><mi>i</mi></mrow></msub><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo><mo stretchy="false">(</mo><msub><mrow><mi>n</mi></mrow><mrow><mi>j</mi></mrow></msub><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo><mo stretchy="false">(</mo><msub><mrow><mi>n</mi></mrow><mrow><mi>k</mi></mrow></msub><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(n_i - 1)(n_j - 1)(n_k - 1)</annotation></semantics></math> Hexaeder. Liegen mehrere Blöcke aneinander, haben sie an der gemeinsamen Seite dieselben Knoten doppelt. <code>Blocknetz</code> verschmilzt Knoten, die näher als <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>9</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-9}</annotation></semantics></math> der Gebietsgröße beieinander liegen; die Seiten an einer Blockgrenze werden dadurch Innenflächen, ohne dass jemand die Grenze nennen muss. Die übrigen Seiten heißen <code>b&lt;n&gt;-imin</code> bis <code>-kmax</code>. Zusammenfallende Zellen (ein Block mit nur einem Punkt in einer Richtung) werden abgewiesen. Jede Zelle behält ihre Lage (Block, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>i</mi><mo>,</mo><mi>j</mi><mo>,</mo><mi>k</mi></mrow><annotation encoding="application/x-tex">i, j, k</annotation></semantics></math>) als Strukturinfo.</p>
@@ -577,22 +578,75 @@ math[display="block"]{margin:10px 0}
     s.onload = weiter;
     document.head.appendChild(s);
   }
+  // GEAENDERT 2026-12-22 (IT7): BM25F ueber Titel (Gewicht 5) und Text, k1 1,2,
+  // b 0,75; ein Suchwort genuegt und steht fuer alle Woerter, die mit ihm beginnen,
+  // als ein Begriff (Haeufigkeit summiert, n = Seiten mit irgendeinem davon).
+  // Dieselbe Rechnung wie Suche.java in app-doku
+  // (envisionz.math.text.Bm25). Vorher: alle Woerter, Titel 10, Text 1.
+  var GRENZE = /[^\p{L}\p{N}_]+/u, IX = null;
+  // Woerterbuecher ohne Prototyp: ein Wort wie "constructor" traefe sonst eine geerbte Eigenschaft
+  function leer() { return Object.create(null); }
+  function zaehle(t, w, c) { t[w] = (t[w] || 0) + c; }
+  function baue() {
+    var S = window.SUCHE, n = S.length, sT = 0, sX = 0, ix = { n: n, t: [], x: [], lt: [], lx: [], seiten: leer() };
+    S.forEach(function (e, i) {
+      var t = leer(), x = leer(), a = 0, b = 0;
+      e[1].toLowerCase().split(GRENZE).forEach(function (w) {
+        if (w.length >= 3) { zaehle(t, w, 1); a++; }
+      });
+      e[3].split(' ').forEach(function (z) {
+        if (!z) { return; }
+        var k = z.lastIndexOf(':'), r = z.slice(k + 1), w = z, c = 1;
+        if (k > 0 && /^[0-9]{1,7}$/.test(r) && +r >= 1) { w = z.slice(0, k); c = +r; }
+        zaehle(x, w, c); b += c;
+      });
+      ix.t.push(t); ix.x.push(x); ix.lt.push(a); ix.lx.push(b); sT += a; sX += b;
+      var da = leer();
+      Object.keys(t).concat(Object.keys(x)).forEach(function (w) {
+        if (da[w]) { return; }
+        da[w] = 1;
+        (ix.seiten[w] = ix.seiten[w] || []).push(i);
+      });
+    });
+    ix.mT = n ? sT / n : 0; ix.mX = n ? sX / n : 0;
+    ix.woerter = Object.keys(ix.seiten).sort();
+    return ix;
+  }
+  function beitrag(ws, i, df) {
+    var ix = IX, ft = 0, fx = 0;
+    ws.forEach(function (w) { ft += ix.t[i][w] || 0; fx += ix.x[i][w] || 0; });
+    var nt = ix.mT > 0 ? 0.25 + 0.75 * ix.lt[i] / ix.mT : 1, nx = ix.mX > 0 ? 0.25 + 0.75 * ix.lx[i] / ix.mX : 1;
+    var tf = 5 * ft / nt + fx / nx;
+    return tf > 0 ? Math.log(1 + (ix.n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2) : 0;
+  }
   function suche() {
-    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
-                      .filter(function (w) { return w.length >= 2; });
+    var q = [];
+    feld.value.toLowerCase().split(GRENZE).forEach(function (w) {
+      if (w.length >= 2 && q.indexOf(w) < 0) { q.push(w); }
+    });
     aus.textContent = '';
     if (!q.length || !window.SUCHE) { return; }
-    var liste = [];
-    window.SUCHE.forEach(function (e) {
-      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
-      for (var i = 0; i < q.length; i++) {
-        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
-        if (!imTitel && !imText) { return; }
-        punkte += imTitel ? 10 : 1;
+    if (!IX) { IX = baue(); }
+    var summe = leer();
+    q.forEach(function (x) {
+      var W = IX.woerter, lo = 0, hi = W.length, gruppe = leer(), df = 0;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (W[m] < x) { lo = m + 1; } else { hi = m; } }
+      for (var k = lo; k < W.length && W[k].lastIndexOf(x, 0) === 0; k++) {
+        IX.seiten[W[k]].forEach(function (i) {
+          if (!gruppe[i]) { gruppe[i] = []; df++; }
+          gruppe[i].push(W[k]);
+        });
       }
-      liste.push([punkte, e]);
+      Object.keys(gruppe).forEach(function (i) {
+        summe[i] = (summe[i] || 0) + beitrag(gruppe[i], +i, df);
+      });
     });
-    liste.sort(function (a, b) { return b[0] - a[0]; });
+    var liste = [];
+    Object.keys(summe).forEach(function (i) {
+      if (summe[i] > 0) { liste.push([summe[i], +i, window.SUCHE[i]]); }
+    });
+    liste.sort(function (a, b) { return a[0] !== b[0] ? b[0] - a[0] : a[1] - b[1]; });
+    liste = liste.map(function (x) { return [x[0], x[2]]; });
     liste.slice(0, 30).forEach(function (x) {
       var a = document.createElement('a');
       a.href = basis + x[1][0];

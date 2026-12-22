@@ -433,6 +433,16 @@ gespiegelt ← Kern um 180° gedreht
 <p><b>Aufwand.</b> Je Schritt zwei Faltungen mit dem Kern, also <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false">(</mo><mi>N</mi><mspace width="0.1667em"/><msup><mrow><mi>k</mi></mrow><mrow><mn>2</mn></mrow></msup><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">O(N\,k^2)</annotation></semantics></math> für <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi></mrow><annotation encoding="application/x-tex">N</annotation></semantics></math> Bildpunkte und Kernbreite <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi></mrow><annotation encoding="application/x-tex">k</annotation></semantics></math>. Seit 2026-10-26 laufen die Faltungen und die elementweisen Schritte zeilenweise auf mehreren Kernen; jeder Wert hängt nur von seinem Bildpunkt und dessen Umgebung ab, das Ergebnis ist deshalb <b>bitgleich</b> zu einem Kern. Gemessen an der Beispielaufnahme (720 × 576, nur Helligkeit) auf zwei Kernen: 307 → 181 ms je Bild. Auf Wunsch rechnet die Entfaltung auf der Grafikeinheit (OpenCL), ebenfalls <b>bitgleich</b>: jeder Bildpunkt summiert in derselben Reihenfolge, ohne zusammengezogenes Multiplizieren und Addieren, und Kappen wie Minimum folgen den Regeln von Java auch für NaN und (-0). Vulkan wird dafür nicht genommen, weil es die Division in <code>double</code> nicht korrekt gerundet zusagt. Gemessen an der Beispielaufnahme auf acht Kernen einer Notebook-CPU gegen deren eingebaute Grafikeinheit: vier Schritte 203 (ein Kern) / 43 (acht) / 10 ms, zwanzig Schritte 938 / 288 / 59 ms je Bild.</p>
 <div class="hinweis"><b>Festlegung im Framework:</b> Die Zahl der Schritte hat keinen Standardwert; der Aufrufer muss sie wählen. Der Nenner wird nach unten auf 0,001 begrenzt, damit in schwarzen Bereichen nicht durch null geteilt wird. Ein Kern mit der Summe null (auch einer, dessen Gewichte sich zu null aufheben) wird mit einer Ausnahme abgewiesen: Vorher wurde durch eins geteilt, die Rückfaltung ergab null, und das Bild war nach einem Schritt vollständig schwarz – ohne Meldung (im Quelltext als behobener Fehler vermerkt).</div>
 
+<h2 id="bewegungsentfaltung">Bewegungsunschärfe gezielt entfalten</h2>
+<p>Bewegt sich ein Körper während der Belichtung, verwischt er längs seiner Bahn. Anders als die breite Punktbildfunktion des Bandgeräts ist dieser Kern <b>bekannt</b>, sobald die Bewegung bekannt ist: das mitbewegte Stapeln eines Bereichs (<a href="mehrbild.html#bereich">Mehrbildverfahren</a>) misst die Lage des Bereichs in jedem Bild. Ist die Bahn annähernd gerade, ist die Verwischung eine Strecke der Länge <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mo>|</mo><mi>v</mi><mo>|</mo><mspace width="0.1667em"/><mi mathvariant="normal">β</mi></mrow><annotation encoding="application/x-tex">L = |v|\,\beta</annotation></semantics></math> (Geschwindigkeit <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi></mrow><annotation encoding="application/x-tex">v</annotation></semantics></math> in Bildpunkten je Bild, Belichtung <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">β</mi></mrow><annotation encoding="application/x-tex">\beta</annotation></semantics></math> als Anteil der Bildzeit) unter dem Winkel der Bahn.</p>
+<p><b>Der Kern.</b> Die Strecke wird mit <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>=</mo><mo stretchy="false">⌈</mo><mn>64</mn><mi>L</mi><mo stretchy="false">⌉</mo></mrow><annotation encoding="application/x-tex">n = \lceil 64 L \rceil</annotation></semantics></math> Punkten abgetastet, jeder Punkt bilinear auf seine vier Nachbarn verteilt – das ist die Strecke gefaltet mit dem Dreieck eines Bildpunkts. Ein Kern, der jeden Punkt dem nächsten Bildpunkt zuschlägt, ergibt bei schräger Bewegung eine Treppe; an einer erzeugten Szene wurde das Bild damit durch die Entfaltung schlechter. Die Summe ist eins, der Kern punktsymmetrisch mit ungerader Kante <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo stretchy="false">⌈</mo><mi>L</mi><mo>/</mo><mn>2</mn><mo stretchy="false">⌉</mo><mo>+</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">2\lceil L/2\rceil + 3</annotation></semantics></math>; Länge 0 ist der Einheitsimpuls.</p>
+<p><b>Die Bahn.</b> Aus den Lagen <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>p</mi></mrow><mrow><mi>i</mi></mrow></msub></mrow><annotation encoding="application/x-tex">p_i</annotation></semantics></math> zu den Zeiten <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>t</mi></mrow><mrow><mi>i</mi></mrow></msub></mrow><annotation encoding="application/x-tex">t_i</annotation></semantics></math> (in Bildern, das Bezugsbild bei 0) wird die Ausgleichsgerade durch den Ursprung bestimmt, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi><mo>=</mo><mo largeop="true" movablelimits="true">∑</mo><msub><mrow><mi>t</mi></mrow><mrow><mi>i</mi></mrow></msub><msub><mrow><mi>p</mi></mrow><mrow><mi>i</mi></mrow></msub><mo>/</mo><mo largeop="true" movablelimits="true">∑</mo><msubsup><mrow><mi>t</mi></mrow><mrow><mi>i</mi></mrow><mrow><mn>2</mn></mrow></msubsup></mrow><annotation encoding="application/x-tex">v = \sum t_i p_i / \sum t_i^2</annotation></semantics></math>, dazu der mittlere quadratische Rest <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi></mrow><annotation encoding="application/x-tex">r</annotation></semantics></math> und die mittlere Drehung je Bild. Abgelehnt – mit Grund – wird, wenn weniger als zwei Lagen vorliegen, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>&gt;</mo><mn>0,5</mn><mo>+</mo><mn>0,15</mn><mspace width="0.1667em"/><mo>|</mo><mi>v</mi><mo>|</mo></mrow><annotation encoding="application/x-tex">r &gt; 0{,}5 + 0{,}15\,|v|</annotation></semantics></math> (die Bahn ist nicht gerade, etwa beschleunigt oder wackelnd), der Bereich sich um mehr als 1° je Bild dreht oder die Verwischung unter 1 oder über 64 Bildpunkten liegt. Dann bleibt der Stapel, wie er ist.</p>
+<p><b>Das Wiener-Filter.</b> Entfaltet wird mit <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>G</mi><mo>=</mo><mrow style="border-top:0.065em solid currentColor;padding-top:0.08em"><mi>K</mi></mrow><mo>/</mo><mo stretchy="false">(</mo><mo>|</mo><mi>K</mi><msup><mrow><mo>|</mo></mrow><mrow><mn>2</mn></mrow></msup><mo>+</mo><mspace width="0.1667em"/><mi>NSR</mi><mo>⁡</mo><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">G = \overline{K} / (|K|^2 + \mathrm{NSR})</annotation></semantics></math> aus dem Signalmodul (<a href="../math/signal.html#wiener">Wiener-Filter und Entfaltung</a>). Das Verhältnis von Rauschen zu Signal ist vorgebbar oder wird aus dem Bild geschätzt: <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>NSR</mi><mo>⁡</mo><mspace width="0.1667em"/><mo>=</mo><msup><mrow><mi mathvariant="normal">σ</mi></mrow><mrow><mn>2</mn></mrow></msup><mo>/</mo><mo stretchy="false">(</mo><mi>Var</mi><mo>⁡</mo><mo form="prefix" lspace="0" rspace="0">−</mo><msup><mrow><mi mathvariant="normal">σ</mi></mrow><mrow><mn>2</mn></mrow></msup><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\mathrm{NSR} = \sigma^2 / (\mathrm{Var} - \sigma^2)</annotation></semantics></math> mit der Rauschstärke <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">σ</mi></mrow><annotation encoding="application/x-tex">\sigma</annotation></semantics></math> nach Immerkaer; ohne Rauschen gilt die Untergrenze <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>4</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math>. Weil <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>G</mi><mo stretchy="false">(</mo><mn>0</mn><mo stretchy="false">)</mo><mo>=</mo><mn>1</mn><mo>/</mo><mo stretchy="false">(</mo><mn>1</mn><mo>+</mo><mspace width="0.1667em"/><mi>NSR</mi><mo>⁡</mo><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">G(0) = 1/(1 + \mathrm{NSR})</annotation></semantics></math> ist, wird der Gleichanteil vorher abgezogen und danach wieder dazugegeben – sonst wird das ganze Bild dunkler.</p>
+<p><b>Rauschverstärkung, gemessen und begrenzt.</b> Weißes Rauschen der Varianz <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mi mathvariant="normal">σ</mi></mrow><mrow><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\sigma^2</annotation></semantics></math> kommt mit der Varianz <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mi mathvariant="normal">σ</mi></mrow><mrow><mn>2</mn></mrow></msup><mo>⋅</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mi>N</mi></mrow></mfrac><munder><mo largeop="true" movablelimits="true">∑</mo><mrow><mi>f</mi></mrow></munder><mo>|</mo><mi>G</mi><mo stretchy="false">(</mo><mi>f</mi><mo stretchy="false">)</mo><msup><mrow><mo>|</mo></mrow><mrow><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\sigma^2 \cdot \frac1N \sum_f |G(f)|^2</annotation></semantics></math> heraus; dieser Faktor ist die Verstärkung. Liegt sie über der Grenze (Vorgabe 4), wird das NSR erhöht, bis sie die Grenze genau trifft – im Logarithmus erst verzehnfacht, dann halbiert, denn <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>|</mo><mi>G</mi><msup><mrow><mo>|</mo></mrow><mrow><mn>2</mn></mrow></msup><mo>=</mo><mo>|</mo><mi>K</mi><msup><mrow><mo>|</mo></mrow><mrow><mn>2</mn></mrow></msup><mo>/</mo><mo stretchy="false">(</mo><mo>|</mo><mi>K</mi><msup><mrow><mo>|</mo></mrow><mrow><mn>2</mn></mrow></msup><mo>+</mo><mspace width="0.1667em"/><mi>NSR</mi><mo>⁡</mo><msup><mrow><mo stretchy="false">)</mo></mrow><mrow><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">|G|^2 = |K|^2/(|K|^2+\mathrm{NSR})^2</annotation></semantics></math> fällt mit dem NSR. Das Ergebnis meldet gewünschtes und benutztes NSR und ob begrenzt wurde.</p>
+<p><b>Der Rand.</b> Die Rechnung im Frequenzbereich ist zyklisch: der linke Bildrand gilt als Nachbar des rechten, und die Sprungstelle dazwischen wird mit entfaltet. Vorgabe ist deshalb das <b>Spiegeln</b> – das Feld wird auf doppelte Breite und Höhe gespiegelt, damit ist es periodisch ohne Sprung. Wahlweise <b>Fenstern</b>: ein gespiegelter Saum von zwei Kernbreiten, mit einem Kosinus auf den Mittelwert ausgeblendet. An einem Ausschnitt (Länge 7 unter 10°) war der mittlere Fehler verwischt 16,6, zyklisch entfaltet 31,9, gespiegelt 15,5, gefenstert 15,7 Stufen.</p>
+<p><b>Was es bringt.</b> An einer erzeugten Szene (Körper mit Textur, Bahn (5, −2) Bildpunkte je Bild, volle Belichtung, Rauschen 2, sieben Bilder gestapelt) im Körper: gestapelt 28,05 dB, gestapelt und entfaltet 30,57 dB (begrenzt auf Verstärkung 4, NSR 0,032); ohne Grenze 27,97 dB bei Verstärkung 45 – schlechter als vorher. Der Gewinn hängt von der Szene ab: bei Bahn (4; 1,5) waren es nur 0,2 dB, bei (6, 0) 2,1 dB.</p>
+<div class="hinweis"><b>Festlegung im Framework:</b> Ohne den Schalter <code>-entfalten</code> des Bereichsstapels ändert sich nichts. Die Belichtung ist eine Annahme (Vorgabe ein halbes Bild); ein falscher Wert gibt einen falschen Kern. Das NSR ist eines für alle Frequenzen. Ruhender Hintergrund im Bereich wird mit entfaltet, als bewegte er sich mit.</div>
+
 <h2 id="kacheln">Kachelentstörung</h2>
 <p>MPEG rechnet in Blöcken von 8 × 8 Punkten. Bei knapper Bitrate wird jeder Block für sich grob gerundet, und an den Blockgrenzen entstehen Stufen, die im Bild nicht sind; bei einer Video-CD mit 1,15 Mbit/s sind sie kaum zu übersehen. <code>Kachelentstoerung</code> glättet <b>nur dort, wo eine Blockgrenze liegt</b> (alle acht Punkte), und <b>nur, wenn die Stufe allein steht</b>: Bei einem Kompressionsartefakt ist der Sprung an der Grenze deutlich größer als die Änderungen links und rechts davon. Mit <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi></mrow><annotation encoding="application/x-tex">s</annotation></semantics></math> dem Sprung an der Grenze und <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>u</mi></mrow><annotation encoding="application/x-tex">u</annotation></semantics></math> dem größeren der beiden Nachbarsprünge wird behandelt, wenn</p>
 <p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mn>1</mn><mo>≤</mo><mi>s</mi><mo>≤</mo><mn>24</mn><mspace width="1em"/><mtext>und</mtext><mspace width="1em"/><mi>s</mi><mo>≥</mo><mn>2</mn><mspace width="0.1667em"/><mo stretchy="false">(</mo><mi>u</mi><mo>+</mo><mn>0,5</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">1 \le s \le 24 \quad\text{und}\quad s \ge 2\,(u + 0{,}5)</annotation></semantics></math></p>
@@ -486,6 +496,7 @@ tafel[i] ← exp(−(i − 256)² / h2) für i = 0 .. 511          <i>einmal aus
   <li><b>Entfaltung:</b> Der Einheitskern lässt das Bild unverändert; ein Kern wird auf die Summe eins gebracht ((2,4,2) wirkt wie (1,2,1), Abstand unter <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>9</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-9}</annotation></semantics></math>); ein gleichförmiges Bild ist ein Fixpunkt; mit dem richtigen Kern kommt das Balkenbild dem Original mindestens 25 % näher; die Gesamthelligkeit bleibt innerhalb 1 % erhalten; das Ergebnis bleibt in 0 bis 255 ohne NaN; ein Kern der Summe null wird abgewiesen.</li>
   <li><b>Kachelentstörung:</b> Kachelmaß einer gleichmäßigen Rampe genau 1, mit Stufe 10 und Anstieg 0,5 genau 21, eines reinen Kachelbilds unendlich. Stufe 10 auf dem Raster wird bei Stärke 0,5 zu 5, Stärke 0 ändert nichts, Stärke über 1 wird auf 1 geklemmt (beide Seiten treffen sich in der Mitte). Eine echte Kante (Stufe 30) auf dem Raster bleibt, eine Stufe neben dem Raster bleibt, eine Stufe in unruhiger Umgebung bleibt; die waagerechte Grenze bei Zeile 8 wird ebenso halbiert.</li>
 </ul>
+<p>Die <code>Bewegungsentfaltungprobe</code> (27 Prüfungen, BE-01 bis BE-08) rechnet den Kern von Hand nach, die Ausgleichsgerade, die Verstärkung gegen eine eigene DFT und gegen gemessenes weißes Rauschen, die Ränder an einem Ausschnitt mit bekannter Wahrheit und die ganze Kette an einer erzeugten bewegten Szene; dazu vierzehn Ablehnungen.</p>
 <p>Die <code>Farbaufloesungsprobe</code> (seit 2026-10-26) prüft die drei Wege der Farbe an Fällen, die von Hand gerechnet sind: Vervierfachen, die lineare Gewichtung mit dem halben Punkt Versatz (0, 25, 75, 100), die Farbkante auf der Helligkeitskante und den Rückfall auf den eigenen Farbwert, wenn kein Gewicht übrig bleibt.</p>
 <p>Weitere Messungen zu Schärfe und Rauschen liegen im Modul als Proben der Filterkette (<code>SchaerfeProbe</code>, <code>RauschProbe</code>, <code>FarbProbe</code>, <code>FilterProbe</code>); ihre Zahlen sind hier nicht wiedergegeben.</p>
 
@@ -596,22 +607,75 @@ envisionz-framework-restore · Hintergrund zu <a href="index.html#filter">Schär
     s.onload = weiter;
     document.head.appendChild(s);
   }
+  // GEAENDERT 2026-12-22 (IT7): BM25F ueber Titel (Gewicht 5) und Text, k1 1,2,
+  // b 0,75; ein Suchwort genuegt und steht fuer alle Woerter, die mit ihm beginnen,
+  // als ein Begriff (Haeufigkeit summiert, n = Seiten mit irgendeinem davon).
+  // Dieselbe Rechnung wie Suche.java in app-doku
+  // (envisionz.math.text.Bm25). Vorher: alle Woerter, Titel 10, Text 1.
+  var GRENZE = /[^\p{L}\p{N}_]+/u, IX = null;
+  // Woerterbuecher ohne Prototyp: ein Wort wie "constructor" traefe sonst eine geerbte Eigenschaft
+  function leer() { return Object.create(null); }
+  function zaehle(t, w, c) { t[w] = (t[w] || 0) + c; }
+  function baue() {
+    var S = window.SUCHE, n = S.length, sT = 0, sX = 0, ix = { n: n, t: [], x: [], lt: [], lx: [], seiten: leer() };
+    S.forEach(function (e, i) {
+      var t = leer(), x = leer(), a = 0, b = 0;
+      e[1].toLowerCase().split(GRENZE).forEach(function (w) {
+        if (w.length >= 3) { zaehle(t, w, 1); a++; }
+      });
+      e[3].split(' ').forEach(function (z) {
+        if (!z) { return; }
+        var k = z.lastIndexOf(':'), r = z.slice(k + 1), w = z, c = 1;
+        if (k > 0 && /^[0-9]{1,7}$/.test(r) && +r >= 1) { w = z.slice(0, k); c = +r; }
+        zaehle(x, w, c); b += c;
+      });
+      ix.t.push(t); ix.x.push(x); ix.lt.push(a); ix.lx.push(b); sT += a; sX += b;
+      var da = leer();
+      Object.keys(t).concat(Object.keys(x)).forEach(function (w) {
+        if (da[w]) { return; }
+        da[w] = 1;
+        (ix.seiten[w] = ix.seiten[w] || []).push(i);
+      });
+    });
+    ix.mT = n ? sT / n : 0; ix.mX = n ? sX / n : 0;
+    ix.woerter = Object.keys(ix.seiten).sort();
+    return ix;
+  }
+  function beitrag(ws, i, df) {
+    var ix = IX, ft = 0, fx = 0;
+    ws.forEach(function (w) { ft += ix.t[i][w] || 0; fx += ix.x[i][w] || 0; });
+    var nt = ix.mT > 0 ? 0.25 + 0.75 * ix.lt[i] / ix.mT : 1, nx = ix.mX > 0 ? 0.25 + 0.75 * ix.lx[i] / ix.mX : 1;
+    var tf = 5 * ft / nt + fx / nx;
+    return tf > 0 ? Math.log(1 + (ix.n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2) : 0;
+  }
   function suche() {
-    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
-                      .filter(function (w) { return w.length >= 2; });
+    var q = [];
+    feld.value.toLowerCase().split(GRENZE).forEach(function (w) {
+      if (w.length >= 2 && q.indexOf(w) < 0) { q.push(w); }
+    });
     aus.textContent = '';
     if (!q.length || !window.SUCHE) { return; }
-    var liste = [];
-    window.SUCHE.forEach(function (e) {
-      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
-      for (var i = 0; i < q.length; i++) {
-        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
-        if (!imTitel && !imText) { return; }
-        punkte += imTitel ? 10 : 1;
+    if (!IX) { IX = baue(); }
+    var summe = leer();
+    q.forEach(function (x) {
+      var W = IX.woerter, lo = 0, hi = W.length, gruppe = leer(), df = 0;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (W[m] < x) { lo = m + 1; } else { hi = m; } }
+      for (var k = lo; k < W.length && W[k].lastIndexOf(x, 0) === 0; k++) {
+        IX.seiten[W[k]].forEach(function (i) {
+          if (!gruppe[i]) { gruppe[i] = []; df++; }
+          gruppe[i].push(W[k]);
+        });
       }
-      liste.push([punkte, e]);
+      Object.keys(gruppe).forEach(function (i) {
+        summe[i] = (summe[i] || 0) + beitrag(gruppe[i], +i, df);
+      });
     });
-    liste.sort(function (a, b) { return b[0] - a[0]; });
+    var liste = [];
+    Object.keys(summe).forEach(function (i) {
+      if (summe[i] > 0) { liste.push([summe[i], +i, window.SUCHE[i]]); }
+    });
+    liste.sort(function (a, b) { return a[0] !== b[0] ? b[0] - a[0] : a[1] - b[1]; });
+    liste = liste.map(function (x) { return [x[0], x[2]]; });
     liste.slice(0, 30).forEach(function (x) {
       var a = document.createElement('a');
       a.href = basis + x[1][0];

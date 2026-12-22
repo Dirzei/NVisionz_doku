@@ -403,6 +403,13 @@ math[display="block"]{margin:10px 0}
 <p>Das Bit je Band ist kein Feinschliff: <a href="rice.html">Rice</a> braucht mindestens ein Bit je Wert, und ein reiner Ton belegt wenige von zwei Dutzend Bändern. Stille kostet je Rahmen und Kanal ein Byte.</p>
 <p>Der Dekodierer begrenzt das Ergebnis auf den Wertebereich der Wortbreite, denn das Rauschen kann eine vollausgesteuerte Vorlage darüber heben.</p>
 
+<h2 id="ratenwahl">Ratenwahl mit dem Verzerrungsmaß der Messstrecke</h2>
+<p>Die Qualitätsstufe verschiebt die Schwelle des eigenen, vereinfachten Hörmodells; welche Stufe ein Abschnitt <i>braucht</i>, sagt dieses Modell nicht. Die Ratenwahl nimmt dafür das Maß, mit dem die Messstrecke ein Verfahren bewertet: das <b>Rausch-Masken-Verhältnis</b> (NMR) je Block, gemessen am dekodierten Signal gegen die Vorlage. Das Stromformat ändert sich nicht – die Stufe wählt nur die Schrittweiten, und die stehen ohnehin je Band im Rahmen. Neu ist allein, dass der Kodierer je Rahmen eine eigene Stufe nehmen kann.</p>
+<p><b>Blöcke und Rahmen.</b> Gemessen wird in Blöcken der Rasterlänge <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>M</mi><mo>=</mo><mn>1024</mn></mrow><annotation encoding="application/x-tex">M = 1024</annotation></semantics></math> ohne Überlappung, je Block der größere Wert über die Kanäle; stille Blöcke (mehr als 40 dB unter dem Spitzenwert) misst die Messstrecke nicht. Wegen der Überlappung der MDCT entsteht Block <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi></mrow><annotation encoding="application/x-tex">w</annotation></semantics></math> aus den Rahmen <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi></mrow><annotation encoding="application/x-tex">w</annotation></semantics></math> und <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi><mo>+</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">w+1</annotation></semantics></math>. Die Rechnung je Block ist dieselbe wie im Gesamtwert der Messstrecke, dort nur zusammengefasst – Mittel und Spitze über die Blöcke sind genau die bisherigen Zahlen.</p>
+<p><b>Verzerrungsgrenze.</b> Alle Rahmen beginnen bei Stufe 0. Nach jedem Kodieren wird dekodiert und gemessen; wo ein Block das Ziel überschreitet, steigen beide Rahmen, die ihn erzeugen, um eine Stufe. Das endet, wenn kein Block mehr verfehlt, wenn die Rahmen an allen verfehlten Blöcken bei Stufe 9 stehen oder nach elf Runden. Weil jede Runde nur hebt, ist der Ablauf endlich und die Stufe eines Rahmens nie höher, als ein verfehlter Block in seiner Nähe verlangt hat. In der Probe (0,5 s Stille, 0,5 s lautes Rauschen, 0,5 s leises Rauschen mit Ton) hält Ziel 0 dB in jedem Block (Spitze −0,05 dB nach acht Runden, Stufen 0 bis 7) mit 13 982 Byte; die kleinste einheitliche Stufe, die das Ziel hält, ist 7 mit 20 545 Byte.</p>
+<p><b>Ratengrenze.</b> Umgekehrt sucht <code>unterGroesse</code> die höchste einheitliche Stufe, deren Strom in eine Grenze in Byte passt, von Stufe 9 abwärts; passt nicht einmal Stufe 0, kommt Stufe 0 mit der Meldung „nicht erreicht“. Beide Wege geben je Block das gemessene NMR mit, damit die Wahl nachvollziehbar bleibt.</p>
+<div class="hinweis"><b>Grenze:</b> Das NMR der Messstrecke kennt keine Ruhehörschwelle und keine Tonalität und hat keine absolute Schwelle. Reine Töne liegen bei jeder Stufe zwischen 4 und 12 dB, und der Block, in dem lautes Rauschen in einen leisen Ton übergeht, misst 54 bis 67 dB – das Ziel ist ein Vergleichsmaß, keine Aussage über Hörbarkeit.</div>
+
 <h2 id="folgt">Was daraus folgt</h2>
 <ul>
   <li><b>Die Gesamtprüfsumme im Kopf gilt der Vorlage.</b> Der Dekodierer kann sie nicht nachrechnen und vergleicht sie bei diesem Verfahren nicht.</li>
@@ -429,6 +436,8 @@ math[display="block"]{margin:10px 0}
   <li><b>Anschlag</b>: ein Einsatz bei Wert 24 100 macht genau Rahmen 24 kurz; der Fehler in den 450 Werten davor ist mit kurzen Rahmen rund 24-mal kleiner als ohne.</li>
   <li><b>Beschädigte Ströme</b>: streng bricht ab; nachsichtig fehlt genau der Bereich des Rahmens. 300 Rahmen mit gültiger CRC, aber verdorbenem Inhalt, enden nie anders als mit einer Ablehnung oder einem Signal.</li>
 </ul>
+
+<p>Die <code>Ratenwahlprobe</code> (25 Prüfungen, RW-01 bis RW-07) prüft die Stufe je Rahmen Byte für Byte gegen die einheitliche Stufe, die Wirkung auf genau die Blöcke der gehobenen Rahmen, die Blockwerte gegen den Gesamtwert der Messstrecke, beide Grenzen mit erreichbarem und unerreichbarem Ziel und die Abweisungen.</p>
 
 <h2 id="grenzen">Grenzen</h2>
 <ul>
@@ -538,22 +547,75 @@ math[display="block"]{margin:10px 0}
     s.onload = weiter;
     document.head.appendChild(s);
   }
+  // GEAENDERT 2026-12-22 (IT7): BM25F ueber Titel (Gewicht 5) und Text, k1 1,2,
+  // b 0,75; ein Suchwort genuegt und steht fuer alle Woerter, die mit ihm beginnen,
+  // als ein Begriff (Haeufigkeit summiert, n = Seiten mit irgendeinem davon).
+  // Dieselbe Rechnung wie Suche.java in app-doku
+  // (envisionz.math.text.Bm25). Vorher: alle Woerter, Titel 10, Text 1.
+  var GRENZE = /[^\p{L}\p{N}_]+/u, IX = null;
+  // Woerterbuecher ohne Prototyp: ein Wort wie "constructor" traefe sonst eine geerbte Eigenschaft
+  function leer() { return Object.create(null); }
+  function zaehle(t, w, c) { t[w] = (t[w] || 0) + c; }
+  function baue() {
+    var S = window.SUCHE, n = S.length, sT = 0, sX = 0, ix = { n: n, t: [], x: [], lt: [], lx: [], seiten: leer() };
+    S.forEach(function (e, i) {
+      var t = leer(), x = leer(), a = 0, b = 0;
+      e[1].toLowerCase().split(GRENZE).forEach(function (w) {
+        if (w.length >= 3) { zaehle(t, w, 1); a++; }
+      });
+      e[3].split(' ').forEach(function (z) {
+        if (!z) { return; }
+        var k = z.lastIndexOf(':'), r = z.slice(k + 1), w = z, c = 1;
+        if (k > 0 && /^[0-9]{1,7}$/.test(r) && +r >= 1) { w = z.slice(0, k); c = +r; }
+        zaehle(x, w, c); b += c;
+      });
+      ix.t.push(t); ix.x.push(x); ix.lt.push(a); ix.lx.push(b); sT += a; sX += b;
+      var da = leer();
+      Object.keys(t).concat(Object.keys(x)).forEach(function (w) {
+        if (da[w]) { return; }
+        da[w] = 1;
+        (ix.seiten[w] = ix.seiten[w] || []).push(i);
+      });
+    });
+    ix.mT = n ? sT / n : 0; ix.mX = n ? sX / n : 0;
+    ix.woerter = Object.keys(ix.seiten).sort();
+    return ix;
+  }
+  function beitrag(ws, i, df) {
+    var ix = IX, ft = 0, fx = 0;
+    ws.forEach(function (w) { ft += ix.t[i][w] || 0; fx += ix.x[i][w] || 0; });
+    var nt = ix.mT > 0 ? 0.25 + 0.75 * ix.lt[i] / ix.mT : 1, nx = ix.mX > 0 ? 0.25 + 0.75 * ix.lx[i] / ix.mX : 1;
+    var tf = 5 * ft / nt + fx / nx;
+    return tf > 0 ? Math.log(1 + (ix.n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2) : 0;
+  }
   function suche() {
-    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
-                      .filter(function (w) { return w.length >= 2; });
+    var q = [];
+    feld.value.toLowerCase().split(GRENZE).forEach(function (w) {
+      if (w.length >= 2 && q.indexOf(w) < 0) { q.push(w); }
+    });
     aus.textContent = '';
     if (!q.length || !window.SUCHE) { return; }
-    var liste = [];
-    window.SUCHE.forEach(function (e) {
-      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
-      for (var i = 0; i < q.length; i++) {
-        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
-        if (!imTitel && !imText) { return; }
-        punkte += imTitel ? 10 : 1;
+    if (!IX) { IX = baue(); }
+    var summe = leer();
+    q.forEach(function (x) {
+      var W = IX.woerter, lo = 0, hi = W.length, gruppe = leer(), df = 0;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (W[m] < x) { lo = m + 1; } else { hi = m; } }
+      for (var k = lo; k < W.length && W[k].lastIndexOf(x, 0) === 0; k++) {
+        IX.seiten[W[k]].forEach(function (i) {
+          if (!gruppe[i]) { gruppe[i] = []; df++; }
+          gruppe[i].push(W[k]);
+        });
       }
-      liste.push([punkte, e]);
+      Object.keys(gruppe).forEach(function (i) {
+        summe[i] = (summe[i] || 0) + beitrag(gruppe[i], +i, df);
+      });
     });
-    liste.sort(function (a, b) { return b[0] - a[0]; });
+    var liste = [];
+    Object.keys(summe).forEach(function (i) {
+      if (summe[i] > 0) { liste.push([summe[i], +i, window.SUCHE[i]]); }
+    });
+    liste.sort(function (a, b) { return a[0] !== b[0] ? b[0] - a[0] : a[1] - b[1]; });
+    liste = liste.map(function (x) { return [x[0], x[2]]; });
     liste.slice(0, 30).forEach(function (x) {
       var a = document.createElement('a');
       a.href = basis + x[1][0];

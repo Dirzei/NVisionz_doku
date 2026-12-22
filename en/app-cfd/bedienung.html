@@ -321,6 +321,7 @@ math[display="block"]{margin:10px 0}
 <tr><td><img src="../../bilder/app-cfd/application-sidebar-collapse.png" alt="Bar"></td><td>Show or hide the toolbar</td><td>Hide and show the card; the centre gets the full width.</td></tr>
 <tr><td><img src="../../bilder/app-cfd/document-tree.png" alt="Tree"></td><td>Case collection</td><td>Working directory, tree of cases, run values, comparison.</td></tr>
 <tr><td><img src="../../bilder/app-cfd/weather-wind.png" alt="Wind"></td><td>Case and mesh</td><td>Generate or read a mesh, check it; the case file as text.</td></tr>
+<tr><td><img src="../../bilder/app-cfd/grid.png" alt="Grid"></td><td>Mesh: template, quality, places, machine</td><td>Template and growth, mesh view coloured by quality, the worst faces to click on, build the cases of a machine.</td></tr>
 <tr><td><img src="../../bilder/app-cfd/box-document.png" alt="Box"></td><td>CAD file</td><td>Load an STL, STEP or IGES file, check it, arrange boundary groups, mesh.</td></tr>
 <tr><td><img src="../../bilder/app-cfd/flask.png" alt="Flask"></td><td>Physics</td><td>Free stream, viscosity, turbulence, gas.</td></tr>
 <tr><td><img src="../../bilder/app-cfd/layer-shape-line.png" alt="Line"></td><td>Boundary conditions</td><td>Kind and parameters per boundary.</td></tr>
@@ -363,6 +364,11 @@ math[display="block"]{margin:10px 0}
 
 <h3 id="k-fall">Case and mesh</h3>
 <p>Choice of the mesh shape of a built-in generator (wedge, channel, box, cylinder, aerofoil, plate, blade passage and others) with cell counts and dimensions, or a mesh file (Gmsh, PLOT3D, CGNS, an m-ACHIEVE case folder). “Check mesh” builds the mesh, shows it in the field picture and fills the list of boundaries. Below stands the whole case file as text: freely editable, “Apply text” sets it as the case.</p>
+
+<h3 id="k-netz">Mesh: template, quality, places, machine</h3>
+<p>At the top are the few inputs that shape a generated blade mesh most, as fields: the template (fixed, chosen by measured quality, also with the topology), the mesh class, the first wall height, the growth from layer to layer and the rule by which it is kept (<a href="../cfd/netz.html">Mesh</a>). Each field sets one switch of the case file. “Check mesh” builds the mesh as on the Case and mesh card.</p>
+<p>Below one chooses what colours the mesh view: the cell volume as before, the non-orthogonality, the growth to the neighbour cell or the volume ratio. Per cell the worst value of its inner faces counts. After “Check mesh” the list names the twenty worst faces by this measure with value, number, place and cell types. For a three-dimensional mesh a click puts the section through the place, normal to the axis, and marks it with a cross-hair in the field picture; for a plane mesh the section stays and only the cross-hair is added.</p>
+<p>At the bottom “Build cases” builds one case per row and one for the assembly from a description of the machine, like the command line with <code>-op:maschine</code>; the log is on the Run and display card. If the target folder is not empty, the line below asks; a second click within ten seconds overwrites.</p>
 
 <h3 id="k-cad">CAD file</h3>
 <p>From the body out of a CAD program to the computational mesh. <b>Choose CAD file</b> takes an STL, STEP or IGES file (the format is detected from the content) and sets it as the mesh of the case; boundary conditions of an earlier geometry are dropped. <b>Load and check</b> reads the file in the background and shows the <b>watertightness report</b> below: format, notes of the reader, number of triangles and shells, volume and area – or in red why the surface is not closed (open edges with their numbers, self-intersection). Only a watertight surface can be meshed.</p>
@@ -577,22 +583,75 @@ math[display="block"]{margin:10px 0}
     s.onload = weiter;
     document.head.appendChild(s);
   }
+  // GEAENDERT 2026-12-22 (IT7): BM25F ueber Titel (Gewicht 5) und Text, k1 1,2,
+  // b 0,75; ein Suchwort genuegt und steht fuer alle Woerter, die mit ihm beginnen,
+  // als ein Begriff (Haeufigkeit summiert, n = Seiten mit irgendeinem davon).
+  // Dieselbe Rechnung wie Suche.java in app-doku
+  // (envisionz.math.text.Bm25). Vorher: alle Woerter, Titel 10, Text 1.
+  var GRENZE = /[^\p{L}\p{N}_]+/u, IX = null;
+  // Woerterbuecher ohne Prototyp: ein Wort wie "constructor" traefe sonst eine geerbte Eigenschaft
+  function leer() { return Object.create(null); }
+  function zaehle(t, w, c) { t[w] = (t[w] || 0) + c; }
+  function baue() {
+    var S = window.SUCHE, n = S.length, sT = 0, sX = 0, ix = { n: n, t: [], x: [], lt: [], lx: [], seiten: leer() };
+    S.forEach(function (e, i) {
+      var t = leer(), x = leer(), a = 0, b = 0;
+      e[1].toLowerCase().split(GRENZE).forEach(function (w) {
+        if (w.length >= 3) { zaehle(t, w, 1); a++; }
+      });
+      e[3].split(' ').forEach(function (z) {
+        if (!z) { return; }
+        var k = z.lastIndexOf(':'), r = z.slice(k + 1), w = z, c = 1;
+        if (k > 0 && /^[0-9]{1,7}$/.test(r) && +r >= 1) { w = z.slice(0, k); c = +r; }
+        zaehle(x, w, c); b += c;
+      });
+      ix.t.push(t); ix.x.push(x); ix.lt.push(a); ix.lx.push(b); sT += a; sX += b;
+      var da = leer();
+      Object.keys(t).concat(Object.keys(x)).forEach(function (w) {
+        if (da[w]) { return; }
+        da[w] = 1;
+        (ix.seiten[w] = ix.seiten[w] || []).push(i);
+      });
+    });
+    ix.mT = n ? sT / n : 0; ix.mX = n ? sX / n : 0;
+    ix.woerter = Object.keys(ix.seiten).sort();
+    return ix;
+  }
+  function beitrag(ws, i, df) {
+    var ix = IX, ft = 0, fx = 0;
+    ws.forEach(function (w) { ft += ix.t[i][w] || 0; fx += ix.x[i][w] || 0; });
+    var nt = ix.mT > 0 ? 0.25 + 0.75 * ix.lt[i] / ix.mT : 1, nx = ix.mX > 0 ? 0.25 + 0.75 * ix.lx[i] / ix.mX : 1;
+    var tf = 5 * ft / nt + fx / nx;
+    return tf > 0 ? Math.log(1 + (ix.n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2) : 0;
+  }
   function suche() {
-    var q = feld.value.toLowerCase().split(/[^\p{L}\p{N}_]+/u)
-                      .filter(function (w) { return w.length >= 2; });
+    var q = [];
+    feld.value.toLowerCase().split(GRENZE).forEach(function (w) {
+      if (w.length >= 2 && q.indexOf(w) < 0) { q.push(w); }
+    });
     aus.textContent = '';
     if (!q.length || !window.SUCHE) { return; }
-    var liste = [];
-    window.SUCHE.forEach(function (e) {
-      var t = e[1].toLowerCase(), w = ' ' + e[3], punkte = 0;
-      for (var i = 0; i < q.length; i++) {
-        var imTitel = t.indexOf(q[i]) >= 0, imText = w.indexOf(' ' + q[i]) >= 0;
-        if (!imTitel && !imText) { return; }
-        punkte += imTitel ? 10 : 1;
+    if (!IX) { IX = baue(); }
+    var summe = leer();
+    q.forEach(function (x) {
+      var W = IX.woerter, lo = 0, hi = W.length, gruppe = leer(), df = 0;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (W[m] < x) { lo = m + 1; } else { hi = m; } }
+      for (var k = lo; k < W.length && W[k].lastIndexOf(x, 0) === 0; k++) {
+        IX.seiten[W[k]].forEach(function (i) {
+          if (!gruppe[i]) { gruppe[i] = []; df++; }
+          gruppe[i].push(W[k]);
+        });
       }
-      liste.push([punkte, e]);
+      Object.keys(gruppe).forEach(function (i) {
+        summe[i] = (summe[i] || 0) + beitrag(gruppe[i], +i, df);
+      });
     });
-    liste.sort(function (a, b) { return b[0] - a[0]; });
+    var liste = [];
+    Object.keys(summe).forEach(function (i) {
+      if (summe[i] > 0) { liste.push([summe[i], +i, window.SUCHE[i]]); }
+    });
+    liste.sort(function (a, b) { return a[0] !== b[0] ? b[0] - a[0] : a[1] - b[1]; });
+    liste = liste.map(function (x) { return [x[0], x[2]]; });
     liste.slice(0, 30).forEach(function (x) {
       var a = document.createElement('a');
       a.href = basis + x[1][0];
