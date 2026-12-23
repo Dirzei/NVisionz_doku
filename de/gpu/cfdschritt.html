@@ -187,12 +187,14 @@ math[display="block"]{margin:10px 0}
 <a class="eintrag" href="../ocr/index.html">framework-ocr</a>
 <a class="eintrag" href="../reporttable/index.html">framework-reporttable</a>
 <a class="eintrag" href="../netzabruf/index.html">framework-netzabruf</a>
+<a class="eintrag" href="../luftlage/index.html">framework-luftlage</a>
 </div>
 <div class="gruppe" data-gruppe="5">Darstellung</div>
 <div class="gruppenliste" data-gruppe="5">
 <a class="eintrag" href="../chart/index.html">framework-chart</a>
 <a class="eintrag" href="../chart3d/index.html">framework-chart3d</a>
 <a class="eintrag" href="../diagramm/index.html">framework-diagramm</a>
+<a class="eintrag" href="../erdbild/index.html">framework-erdbild</a>
 <a class="eintrag" href="../flowsheet/index.html">framework-flowsheet</a>
 <a class="eintrag" href="../image/index.html">framework-image</a>
 </div>
@@ -270,6 +272,7 @@ math[display="block"]{margin:10px 0}
 <a class="eintrag" href="../app-eqnparser/index.html">app-eqnparser</a>
 <a class="eintrag" href="../app-fileanalysis/index.html">app-fileanalysis</a>
 <a class="eintrag" href="../app-fitmodell/index.html">app-fitmodell</a>
+<a class="eintrag" href="../app-flugverkehr/index.html">app-flugverkehr</a>
 <a class="eintrag" href="../app-forensik/index.html">app-forensik</a>
 <a class="eintrag" href="../app-hdf5reader/index.html">app-hdf5reader</a>
 <a class="eintrag" href="../app-hello/index.html">app-hello</a>
@@ -516,6 +519,21 @@ Grafikeinheit („Zelle 10 bei (0.35, 0.038, 0.05) nach Schritt 0: … CFL senke
   <tr><td>160 000</td><td>Vulkan</td><td>602 ms</td><td>246 ms (2,4×)</td><td>800 ms (0,75×)</td><td>65 ms (9,3×)</td></tr>
 </table>
 <p>Der Weg <code>cpu</code> lohnt nicht: die Übertragung je Stufe frisst, was die Karte am Fluss gewinnt. Der Weg <code>tafel</code> bringt gegenüber der CPU mit Tafel noch einmal das Drei- bis Vierfache. Gemessen auf einer integrierten Grafikeinheit neben einer laufenden Rechnung auf einem Kern; die Zeiten der CPU schwanken zwischen den beiden Läufen.</p>
+
+<h2 id="newton">Jacobi-Produkte des Newton-Verfahrens</h2>
+<p>Newton-Krylov braucht je GMRES-Iteration ein Produkt der Jacobi-Matrix mit einem Vektor. Der Löser bildet es ohne Matrix aus der Differenz zweier Residuen, also mit einem Residuum am gestörten Zustand je Iteration. Mit <code>-grafikeinheit:newton</code> (nur mit <code>-zeit:newton</code>, von sich aus aus) rechnet die Karte diese Residuen:</p>
+<ul>
+  <li><b>Karte:</b> Gradienten (auch mit Knotennachbarn), Begrenzer, Flüsse der Innenflächen nach Roe oder HLLC mit dem zähen Anteil und der Wirbelzähigkeit, Summe je Zelle, Coriolis- und Zentrifugalkraft.</li>
+  <li><b>CPU:</b> primitive Größen, alle Randwerte und Randflüsse, Wandgesetz und Turbulenzmodell, GMRES-Vektoren und Vorkonditionierer. Jede Randbedingung geht deshalb ohne zweiten Code.</li>
+</ul>
+<p>Es gilt für ideales Gas, laminar oder mit linearer Wirbelzähigkeit. Passt der Fall nicht, rechnet die CPU, und die Zeile <code>Residuum:</code> am Ende nennt den Grund.</p>
+<p>Gemessen an einem räumlichen Verdichterrotor (282 624 Zellen, SST mit Wandfunktion, zwölf Newton-Schritte mit 147 Produkten, zwei Läufe je Weg, integrierte Grafikeinheit über Vulkan):</p>
+<table>
+  <tr><th></th><th>CPU (8 Fäden)</th><th>Karte</th></tr>
+  <tr><td>Jacobi-Produkte</td><td>13,1 und 13,7 s</td><td>6,4 und 7,1 s</td></tr>
+  <tr><td>Newton-Schritte gesamt</td><td>44,2 und 45,3 s</td><td>41,6 und 42,1 s</td></tr>
+</table>
+<p>Das einzelne Produkt wird rund doppelt so schnell, die ganze Rechnung nur um 6 bis 7 %. Der Aufbau des Vorkonditionierers, sein Einsetzen, die GMRES-Vektoren und der Turbulenzschritt bleiben auf der CPU, und die Karte teilt sich hier den Speicher mit ihr. Die Felder beider Wege stimmten auf <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>⋅</mo><msup><mn>10</mn><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mn>14</mn></mrow></msup></mrow><annotation encoding="application/x-tex">4\cdot 10^{-14}</annotation></semantics></math> bezogen überein.</p>
 
 <h2 id="messung">Messung</h2>
 <table>
