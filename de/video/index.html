@@ -239,6 +239,8 @@ math[display="block"]{margin:10px 0}
 <a class="rubrik" href="#farbe">Farbe und Geometrie</a>
 <a class="unterseite" href="farbe.html">Hintergrund</a>
 <a class="rubrik" href="#mjpeg">Motion-JPEG</a>
+<a class="rubrik" href="#h265">H.265 (HEVC)</a>
+<a class="rubrik" href="#dv">DV</a>
 <a class="rubrik" href="#einsatz">Einsatzmatrix im Framework</a>
 </div>
 <a class="eintrag" href="../restore/index.html">framework-restore</a>
@@ -324,11 +326,12 @@ math[display="block"]{margin:10px 0}
 <figure class="kopfbild"><img src="../../bilder/video/kopf.svg" alt="Ein 8-mal-8-Block, seine Frequenzanteile und die Rückrechnung aus nur sechs Anteilen, darunter die acht Basisbilder der Transformation."><figcaption>Mit <code>Idct</code> gerechnet: ein Block, seine Frequenzanteile, die Rückrechnung aus sechs Anteilen und die Basisbilder.</figcaption></figure>
 
 <div class="zahlen">
-  <div class="zahl"><b>59</b><span>Klassen in 5 Paketen</span></div>
+  <div class="zahl"><b>88</b><span>Klassen in 8 Paketen</span></div>
   <div class="zahl"><b>11</b><span>VLC-Tabellen, je vollständig auf Präfixfreiheit durchgezählt</span></div>
   <div class="zahl"><b>69,7…76,4</b><span>dB gegen ffmpeg, über I-, P- und B-Bilder</span></div>
-  <div class="zahl"><b>1</b><span>Abhängigkeit: framework-media; kein ffmpeg, keine Fremdbibliothek</span></div>
-  <div class="zahl"><b>12</b><span>Probenklassen, 151 Gegenproben</span></div>
+  <div class="zahl"><b>147 von 147</b><span>Konformitätsströme zu H.265 (8 und 10 Bit, 4:2:0) bitgleich dekodiert</span></div>
+  <div class="zahl"><b>2</b><span>Abhängigkeiten: framework-media, framework-fileformats; kein ffmpeg, keine Fremdbibliothek</span></div>
+  <div class="zahl"><b>17</b><span>Probenklassen, 181 Gegenproben</span></div>
 </div>
 
 <h2 id="grundsaetze">Grundsätze des Moduls</h2>
@@ -490,6 +493,43 @@ double[] rgb = Farbraum.nachRgb(81.48, 90.20, 240.0, Farbraum.Norm.BT601);  // r
   <div class="hinweis">Grenzen: gelesen werden 8 Bit je Wert in 4:2:0, 4:2:2 und 4:4:4, dazu Graustufen; 4:1:1 und 4:4:0 werden auf 4:2:2 bzw. 4:4:4 umgelegt und gezählt. QuickTime Format B (ohne JPEG-Marken) wird als Lücke gemeldet. Die Reihenfolge der Halbbilder ist an erzeugten Strömen geprüft, nicht an Aufnahmen verschiedener Geräte.</div>
 </div>
 
+<!-- =============================================================== H.265 -->
+<h2 id="h265">H.265 (HEVC) <span class="paket">envisionz.video.h265</span></h2>
+
+<div class="karte">
+  <h3><code>H265Dekoder</code>, <code>H265Bilddekoder</code>, <code>Nal</code>, <code>Kodierung</code> – Main und Main 10</h3>
+  <p class="zweck">Dekodiert H.265 nach ITU-T H.265 in 4:2:0 mit 8 bis 10 Bit: Quad-Baum der Kodierblöcke von 8 bis 64, 35 Richtungen der Vorhersage im Bild, Vorhersage aus anderen Bildern mit Merge, Vektorvorhersage und gewichteter Mischung, Transformationen von 4 bis 32, Skalierungslisten, Entblockung und SAO, Kacheln, Wellenfront und abhängige Abschnitte, Bezugsbilder nach Bezugssatz samt Langzeitbezug. Bilder mit 10 Bit gehen gerundet auf 8 Bit an Anzeige und Restaurierung; der Dekoder selbst rechnet und vergleicht in voller Tiefe.</p>
+  <p>Viele Kodierer legen je Bild eine Prüfsumme in den Strom (MD5, CRC oder Summe). Der Dekoder rechnet sie nach und zählt, was nicht passt – ein Bild, das still falsch dekodiert wird, fällt dadurch auf. Fehlt ein Bezugsbild oder ist ein Abschnitt beschädigt, wird das Bild als unsicher gezählt, und die Meldung gilt auch für alle Bilder, die daraus vorhersagen. Nach einem Sprung in eine offene Bildgruppe lassen sich die führenden Bilder nicht dekodieren; statt sie wegzulassen, gibt der Dekoder graue Platzhalter aus, damit die Bildnummern stimmen.</p>
+  <div class="gitter">
+    <div class="feld"><h4>Methoden</h4><ul class="meth">
+      <li><code>H265Bilddekoder(rate, bildpunkt)</code>, <code>dekodieren(strom, senke)</code>, <code>fehlerhaft()</code>, <code>falscheSummen()</code>, <code>ausgelassen()</code>, <code>gerundet()</code>, <code>grund()</code></li>
+      <li><code>H265Dekoder.dekodiere(strom)</code>, <code>einheit(nal)</code>, <code>ende()</code>, <code>platzhalter()</code>, <code>nichtUnterstuetzt()</code></li>
+      <li><code>H265Dekoder.kodierung(empfaenger)</code> → <code>Kodierung</code> je Bild: Bildart, Koeffizienten und Vektor je Feld aus 16 × 16 Bildpunkten, Ergebnis der Prüfsumme; <code>kodierertext()</code></li>
+      <li><code>Nal.anhangB(strom)</code> – Einheiten eines Stroms mit Startcodes; ein beschädigter Kopf kostet nur seine Einheit</li></ul></div>
+    <div class="feld"><h4>Eingesetzt in</h4><div class="einsatz"><span class="chip">app-forensik: Bildspuren aus MP4, QuickTime und Matroska</span><span class="chip">framework-echtheit: Kompressionsspuren</span></div>
+      <h4 style="margin-top:10px">Wofür</h4><p>Aufnahmen von Mobiltelefonen seit etwa 2017 und Überwachungsanlagen mit denselben Werkzeugen untersuchen wie älteres Material.</p></div>
+  </div>
+  <div class="hinweis">Gemessen an den Konformitätsströmen nach ITU-T H.265.1: alle 147 Ströme mit 4:2:0 und höchstens 10 Bit stimmen mit den mitgelieferten Prüfsummen überein. Nicht dekodiert werden 4:2:2, 4:4:4 und mehr als 10 Bit sowie die Erweiterungen für mehrere Schichten und Ansichten; solche Dateien meldet das Programm als Lücke.</div>
+  </div>
+
+<!-- =============================================================== DV -->
+<h2 id="dv">DV <span class="paket">envisionz.video.dv</span></h2>
+
+<div class="karte">
+  <h3><code>DvDekoder</code>, <code>DvBild</code> – jedes Vollbild für sich, gleich groß</h3>
+  <p class="zweck">DV mit 25 Mbit/s (DV, DVCAM und DVCPRO nach IEC 61834 und SMPTE 314M): 720 × 576 in 4:2:0, DVCPRO und alle Aufnahmen mit 480 Zeilen in 4:1:1. Fünf Makroblöcke aus weit auseinanderliegenden Bildstellen teilen sich ein Videosegment fester Länge; was in einem Block nicht unterkommt, steht im Rest seines Makroblocks und dann im Rest des Segments. Der Dekoder liest deshalb in drei Durchgängen. Je Block ist angegeben, ob er als Ganzes (8 × 8) oder nach Halbbildern getrennt (2 × 4 × 8) transformiert wurde.</p>
+  <p>4:1:1 wird auf 4:2:2 umgelegt, damit Anzeige und Ausgabe es verarbeiten; die Farbauflösung steigt dadurch nicht. Blöcke, die schon das Aufnahmegerät als Bandfehler gekennzeichnet und durch alte Bildinhalte ersetzt hat, zählen die <a href="../media/index.html#dv">Angaben zur Aufnahme</a>.</p>
+  <div class="gitter">
+    <div class="feld"><h4>Methoden</h4><ul class="meth">
+      <li><code>DvDekoder(bildpunkt)</code>, <code>dekodieren(strom, senke)</code>, <code>zeilenart()</code>, <code>bildrate()</code>, <code>bildpunktverhaeltnis()</code>, <code>fehlerhaft()</code></li>
+      <li><code>DvBild.dekodiere(rahmen)</code> → Y, Cb, Cr, <code>vierEinsEins</code>, <code>fehler()</code></li>
+      <li><code>Spurdekoder.geht(spur)</code>, <code>Spurdekoder.fuer(spur, rate, bildpunkt)</code> – der passende Dekoder zu jeder Bildspur (MPEG, H.264, H.265, Motion-JPEG, DV)</li></ul></div>
+    <div class="feld"><h4>Eingesetzt in</h4><div class="einsatz"><span class="chip">app-forensik: Rohdateien <code>.dv</code> und Bildspuren aus AVI, QuickTime und Matroska</span><span class="chip">framework-echtheit: Bildauszug</span></div>
+      <h4 style="margin-top:10px">Wofür</h4><p>Überspielte Camcorderbänder ohne Umkodieren sichten, prüfen und restaurieren.</p></div>
+  </div>
+  <div class="hinweis">Gegen einen zweiten, unabhängigen Dekoder weichen die Bildwerte um höchstens 2 von 255 Stufen ab; die Norm lässt die Rundung der Rücktransformation offen. Nicht gelesen werden DV mit 50 und 100 Mbit/s und die Fassungen mit halber Datenrate.</div>
+  </div>
+
 <h2 id="einsatz">Einsatzmatrix im Framework</h2>
 <p class="einl">Welche Module welche Teile heute nutzen, im Quelltext gezählt (ohne Proben).</p>
 <table>
@@ -500,7 +540,7 @@ double[] rgb = Farbraum.nachRgb(81.48, 90.20, 240.0, Farbraum.Norm.BT601);  // r
 <div class="hinweis">Das Paket <code>farbe</code>, der <code>Schichtenleser</code> und der <code>YuvLeser</code> haben noch keinen Aufrufer außerhalb der Proben. Ungeprüft bleibt laut Modulbeschreibung alles oberhalb der Bausteine gegen einen zweiten Dekoder – ob die Bildpunkte am Ende stimmen, beantwortet erst die Referenzsoftware.</div>
 
 <footer>
-envisionz-framework-video · 30 Klassen in 3 Paketen · Abhängigkeit: framework-media · Arbeitsstrang: <code>docs/video/STRANG-VIDEO-RESTAURIERUNG-2026-08-29.md</code> · Proben: <code>pruefen.cmd --nur framework-video</code>
+envisionz-framework-video · 88 Klassen in 8 Paketen · Abhängigkeiten: framework-media, framework-fileformats · Arbeitsstrang: <code>docs/video/STRANG-VIDEO-RESTAURIERUNG-2026-08-29.md</code> · Proben: <code>pruefen.cmd --nur framework-video</code>
 </footer>
 </div>
 </main>

@@ -1334,7 +1334,7 @@ wasmImports.jsbody = {
 			return conversion.extractJavaScriptNumber(conversion.unproxy(d));
 		}catch( e ) {
 			conversion.handleJSError(e);}}).call(...args),
-	'_JSObject.coerceToFacadeClass__java_lang_Class_JSObject' : (...args) => (function(cls){
+	'_JSObject.coerceToFacadeClass___Class_JSObject' : (...args) => (function(cls){
 		try{
 			return conversion.coerceToFacadeClass(this, cls);
 		}catch( e ) {
@@ -1369,6 +1369,11 @@ wasmImports.jsbody = {
 			return this?.toString()?? 'undefined';
 		}catch( e ) {
 			conversion.handleJSError(e);}}).call(...args),
+	'_JsDom.anbieten___String_String_String_V' : (...args) => (function(name,typ,inhalt){
+		try{
+			const b = new Blob([inhalt], {type: typ});const laden = () => { const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = name;  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000); };try { const f = new File([b], name, {type: typ});  if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({files: [f]})) {    navigator.share({files: [f], title: name}).catch(e => { if (e.name !== 'AbortError') laden(); }); return; }} catch (e) {}laden();
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
 	'_JsDom.anhaengen___JSObject_JSObject_V' : (...args) => (function(e,k){
 		try{
 			e.appendChild(k);
@@ -1382,6 +1387,11 @@ wasmImports.jsbody = {
 	'_JsDom.body___JSObject' : (...args) => (function(){
 		try{
 			return document.body;
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsDom.dateiText___String' : (...args) => (function(){
+		try{
+			const t = globalThis.__envisionzDatei; return t === undefined ? null : t;
 		}catch( e ) {
 			conversion.handleJSError(e);}}).call(...args),
 	'_JsDom.entferneAttr___JSObject_String_V' : (...args) => (function(e,n){
@@ -1487,6 +1497,11 @@ wasmImports.jsbody = {
 	'_JsDom.suche___String_JSObject' : (...args) => (function(id){
 		try{
 			return document.getElementById(id);
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsDom.waehlen___String_I_Runnable_V' : (...args) => (function(typen,max,r){
+		try{
+			const i = document.createElement('input'); i.type = 'file'; i.accept = typen; i.style.display = 'none';const fertig = (t) => { globalThis.__envisionzDatei = t; try { r.run(); } finally { globalThis.__envisionzDatei = null; } };i.addEventListener('cancel', () => i.remove());i.addEventListener('change', () => { const f = i.files && i.files[0]; i.remove(); if (!f) return; if (f.size > 3 * max) { fertig(null); return; } f.text().then((t) => t.length > max ? null : t, () => null).then(fertig); });document.body.appendChild(i); i.click();
 		}catch( e ) {
 			conversion.handleJSError(e);}}).call(...args),
 	'_JsDom.wertVon___JSObject_String' : (...args) => (function(e){

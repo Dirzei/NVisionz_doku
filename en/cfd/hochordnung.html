@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>High order – flux reconstruction – N-Visionz</title>
+<title>High order – flux reconstruction and Galerkin – N-Visionz</title>
 <style>
 :root{
   --bg:#fbfaf7; --fl:#ffffff; --tx:#1d2330; --mu:#5b6475; --li:#e4e1d8; --ak:#1f5f8b; --ak2:#e8f0f6;
@@ -213,10 +213,11 @@ math[display="block"]{margin:10px 0}
 <a class="unterseite" href="netz.html">Background</a>
 <a class="unterseite" href="tetraeder.html">Tetrahedral grid for arbitrary bodies – background</a>
 <a class="rubrik" href="index.html#verfahren">Spatial discretisation</a>
+<a class="unterseite" href="adjungierte.html">Adjoints, sensitivities and goal-oriented meshes</a>
 <a class="unterseite" href="ausschluss.html">Methods that exclude each other</a>
 <a class="unterseite" href="einaus.html">Input and output – meshes, cases, results</a>
 <a class="unterseite" href="fluss.html">Numerical fluxes – background</a>
-<a class="unterseite aktiv" href="hochordnung.html">High order – flux reconstruction</a>
+<a class="unterseite aktiv" href="hochordnung.html">High order – flux reconstruction and Galerkin</a>
 <a class="unterseite" href="rekonstruktion.html">Gradients and limiters – background</a>
 <a class="unterseite" href="turbomaschine.html">Turbomachinery – geometry, mesh and performance</a>
 <a class="unterseite" href="verfahrensfrage.html">Is there a general method? – the question in formulas</a>
@@ -330,18 +331,18 @@ math[display="block"]{margin:10px 0}
 </div>
 </nav>
 <main class="haupt">
-<div class="pfad"><span><a href="../index.html">Overview</a> › <a href="index.html">framework-cfd</a> › High order – flux reconstruction</span><a class="sprachwahl" href="../../de/cfd/hochordnung.html">Deutsch</a></div>
+<div class="pfad"><span><a href="../index.html">Overview</a> › <a href="index.html">framework-cfd</a> › High order – flux reconstruction and Galerkin</span><a class="sprachwahl" href="../../de/cfd/hochordnung.html">Deutsch</a></div>
 <div class="seite theorie">
 
 <header class="titel">
   <div class="modul">envisionz-framework-cfd · envisionz.cfd.hoch</div>
-  <h1>High order – flux reconstruction</h1>
+  <h1>High order – flux reconstruction and Galerkin</h1>
   <p class="unter">The computation behind <code>Flussrekonstruktion</code>: the solution as a polynomial of degree P in each cell, the flux corrected after Huynh, curved cells, shock capturing with sensor and limiter, positive density and pressure – checked on the isentropic vortex, the Ringleb flow and Sod's shock tube.</p>
 </header>
 
 <h2 id="worum">What it is about</h2>
 <p>The finite-volume solver of the module reconstructs linearly from cell means and so reaches at most second order. For smooth flows – vortices, sound, wakes – that costs many cells. High-order methods hold a polynomial of degree P in each cell and reach order P + 1, on curved cells also at curved walls.</p>
-<p>The package <code>envisionz.cfd.hoch</code> is a separate two-dimensional solver for the Euler equations on structured meshes of curved quadrilaterals. It is built as a test bench: three cases with an exact solution, the order is measured. It is not yet part of the user interface or of the finite-volume solver.</p>
+<p>The package <code>envisionz.cfd.hoch</code> holds three methods. Flux reconstruction and SBP-SAT are two-dimensional solvers for the Euler equations on structured meshes, built as a test bench: cases with an exact solution on which the order is measured. The <a href="hochordnung.html#galerkin">discontinuous Galerkin method</a> is the solver for applications: in space, with friction, implicit, on the meshes and with the boundary conditions of the finite-volume solver, from the command line and in the app.</p>
 
 <h2 id="fr">Flux reconstruction after Huynh</h2>
 <p>In each cell the unknowns sit at the (P+1)² Gauss-Legendre points of the reference cell [−1, 1]². From them follows the flux at the same points, transformed to the reference cell:</p>
@@ -473,22 +474,64 @@ math[display="block"]{margin:10px 0}
 <p>The two-point flux after Chandrashekar holds for the ideal gas only; for a real gas SBP-SAT takes only the central flux and rejects Chandrashekar, as well as the total entropy <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" lspace="0" rspace="0">−</mo><mi mathvariant="normal">ρ</mi><mi>s</mi><mo>/</mo><mo stretchy="false">(</mo><mi mathvariant="normal">γ</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">-\rho s/(\gamma - 1)</annotation></semantics></math>. An entropy-conservative two-point flux for a general equation of state is missing.</p>
 <p>On the command line: <code>-op:hochordnung -hochfall:welle -realgas:STOFF -p:PA -t:K [-hochverfahren:fr|sbp] [-hochgrad:P] [-fluss:roe|rusanov] [-n:]</code>; pressure and temperature set <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi></mrow><annotation encoding="application/x-tex">p</annotation></semantics></math> and <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">ρ</mi></mrow><mrow><mn>0</mn></mrow></msub></mrow><annotation encoding="application/x-tex">\rho_0</annotation></semantics></math> of the wave. Example: <code>-realgas:Kohlendioxid -p:8e6 -t:320 -hochgrad:2</code> gives the first row of the table in about 30 seconds.</p>
 
+<!-- NEU 2026-12-23 (SN193) -->
+<h2 id="galerkin">Discontinuous Galerkin method in space</h2>
+<p>The third method (<code>Galerkin</code>) computes on the same hexahedral meshes, with the same boundary conditions, fluxes and gas properties as the finite-volume solver, in the plane (one layer of cells) and in space, inviscid and laminar. Each cell holds a polynomial made of products of Legendre polynomials of degree P per direction, that is <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mi>P</mi><mo>+</mo><mn>1</mn><msup><mrow><mo stretchy="false">)</mo></mrow><mrow><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">(P+1)^2</annotation></semantics></math> or <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mi>P</mi><mo>+</mo><mn>1</mn><msup><mrow><mo stretchy="false">)</mo></mrow><mrow><mn>3</mn></mrow></msup></mrow><annotation encoding="application/x-tex">(P+1)^3</annotation></semantics></math> modes <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">φ</mi></mrow><annotation encoding="application/x-tex">\varphi</annotation></semantics></math>. With the common flux <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mi>F</mi></mrow><mrow><mo form="prefix" lspace="0" rspace="0">*</mo></mrow></msup></mrow><annotation encoding="application/x-tex">F^*</annotation></semantics></math> on the faces the equation reads</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mo largeop="true">∫</mo><mrow><mi>K</mi></mrow></msub><mi mathvariant="normal">φ</mi><mspace width="0.1667em"/><mfrac><mrow><mi>∂</mi><mi>u</mi></mrow><mrow><mi>∂</mi><mi>t</mi></mrow></mfrac><mspace width="0.1667em"/><mi>d</mi><mi>V</mi><mo>=</mo><msub><mo largeop="true">∫</mo><mrow><mi>K</mi></mrow></msub><mi>∇</mi><mi mathvariant="normal">φ</mi><mo>⋅</mo><mi>F</mi><mo stretchy="false">(</mo><mi>u</mi><mo stretchy="false">)</mo><mspace width="0.1667em"/><mi>d</mi><mi>V</mi><mo>−</mo><msub><mo largeop="true">∮</mo><mrow><mi>∂</mi><mi>K</mi></mrow></msub><mi mathvariant="normal">φ</mi><mspace width="0.1667em"/><msup><mrow><mi>F</mi></mrow><mrow><mo form="prefix" lspace="0" rspace="0">*</mo></mrow></msup><mo stretchy="false">(</mo><msup><mrow><mi>u</mi></mrow><mrow><mo form="prefix" lspace="0" rspace="0">−</mo></mrow></msup><mo>,</mo><msup><mrow><mi>u</mi></mrow><mrow><mo form="prefix" lspace="0" rspace="0">+</mo></mrow></msup><mo stretchy="false">)</mo><mo>⋅</mo><mi>n</mi><mspace width="0.1667em"/><mi>d</mi><mi>A</mi><mo>.</mo></mrow><annotation encoding="application/x-tex">\int_K \varphi\, \frac{\partial u}{\partial t}\, dV = \int_K \nabla\varphi \cdot F(u)\, dV - \oint_{\partial K} \varphi\, F^{*}(u^-, u^+)\cdot n\, dA .</annotation></semantics></math></p>
+<p>Integration uses P + 2 Gauss points per direction. The geometry of a cell is linear or quadratic. The mid-points of the quadratic one do not come from the shape, which the solver does not know, but from continuing the grid lines across the neighbouring cells; at true corners the edge stays straight. A uniform flow is preserved to rounding on such cells.</p>
+
+<figure>
+<svg viewBox="0 0 640 230" width="640" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Curved cell with continued grid line and jump between two cells">
+  <path d="M30,170 Q100,110 170,90 L190,150 Q120,165 60,215 z" fill="#e8f0f6" stroke="#1f5f8b"/>
+  <path d="M170,90 Q230,75 290,85 L292,148 Q240,140 190,150 z" fill="#e8f0f6" stroke="#1f5f8b"/>
+  <line x1="30" y1="170" x2="170" y2="90" stroke="#9a6400" stroke-dasharray="5 3"/><line x1="170" y1="90" x2="290" y2="85" stroke="#9a6400" stroke-dasharray="5 3"/>
+  <circle cx="30" cy="170" r="4" fill="#1f5f8b"/><circle cx="170" cy="90" r="4" fill="#1f5f8b"/><circle cx="290" cy="85" r="4" fill="#1f5f8b"/><circle cx="100" cy="120" r="4" fill="#9a6400"/><circle cx="230" cy="81" r="4" fill="#9a6400"/>
+  <text x="30" y="40" font-size="13" fill="#5b6475">curved edge through the neighbouring nodes</text>
+  <text x="30" y="58" font-size="12" fill="#9a6400">dashed: straight edge; dot: edge mid-point</text>
+  <g transform="translate(350,0)">
+    <line x1="10" y1="200" x2="270" y2="200" stroke="#5b6475"/><line x1="140" y1="60" x2="140" y2="205" stroke="#5b6475" stroke-dasharray="4 3"/>
+    <path d="M10,170 Q80,60 140,110" fill="none" stroke="#1f5f8b" stroke-width="2"/><path d="M140,140 Q200,150 270,90" fill="none" stroke="#1f5f8b" stroke-width="2"/>
+    <line x1="140" y1="110" x2="140" y2="140" stroke="#9a6400" stroke-width="3"/>
+    <text x="150" y="130" font-size="13" fill="#9a6400">jump [u]</text><text x="75" y="220" font-size="13" text-anchor="middle" fill="#5b6475">cell u⁻</text><text x="205" y="220" font-size="13" text-anchor="middle" fill="#5b6475">cell u⁺</text>
+    <text x="10" y="40" font-size="13" fill="#5b6475">one polynomial per cell, a jump at the face</text>
+  </g>
+</svg>
+<figcaption>Left: the edge mid-points of a quadratic cell lie on the continued grid line. Right: the solution jumps between two cells; the flux F* connects them, and with friction the jump also lifts the gradient.</figcaption>
+</figure>
+
+<p><b>Viscous fluxes</b> follow the second approach of Bassi and Rebay (BR2): the jump at a face <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>e</mi></mrow><annotation encoding="application/x-tex">e</annotation></semantics></math> gives a lifting operator <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi>r</mi></mrow><mrow><mi>e</mi></mrow></msub></mrow><annotation encoding="application/x-tex">r_e</annotation></semantics></math> in the two adjacent cells,</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mo largeop="true">∫</mo><mrow><mi>K</mi></mrow></msub><mi mathvariant="normal">φ</mi><mspace width="0.1667em"/><msub><mrow><mi>r</mi></mrow><mrow><mi>e</mi></mrow></msub><mspace width="0.1667em"/><mi>d</mi><mi>V</mi><mo>=</mo><mo form="prefix" lspace="0" rspace="0">−</mo><mstyle displaystyle="false"><mfrac><mrow><mn>1</mn></mrow><mrow><mn>2</mn></mrow></mfrac></mstyle><msub><mo largeop="true">∫</mo><mrow><mi>e</mi></mrow></msub><mi mathvariant="normal">φ</mi><mspace width="0.1667em"/><mo stretchy="false">[</mo><mi>u</mi><mo stretchy="false">]</mo><mspace width="0.1667em"/><mi>n</mi><mspace width="0.1667em"/><mi>d</mi><mi>A</mi><mo>.</mo></mrow><annotation encoding="application/x-tex">\int_K \varphi\, r_e\, dV = -\tfrac12 \int_e \varphi\, [u]\, n\, dA .</annotation></semantics></math></p>
+<p>In the volume the gradient is <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mi>u</mi><mo>+</mo><munder><mo largeop="true" movablelimits="true">∑</mo><mrow><mi>e</mi></mrow></munder><msub><mrow><mi>r</mi></mrow><mrow><mi>e</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\nabla u + \sum_e r_e</annotation></semantics></math>, at the face the mean of both sides with <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mi>u</mi><mo>+</mo><mi mathvariant="normal">η</mi><mspace width="0.1667em"/><msub><mrow><mi>r</mi></mrow><mrow><mi>e</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\nabla u + \eta\, r_e</annotation></semantics></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">η</mi></mrow><annotation encoding="application/x-tex">\eta</annotation></semantics></math> being the number of faces of a cell. Every cell thus depends on its direct neighbours only.</p>
+<p><b>Shocks.</b> Where the highest modes of density hold too large a share (sensor after Persson and Peraire), an artificial viscosity of size <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><mo>/</mo><mi>P</mi></mrow><annotation encoding="application/x-tex">h/P</annotation></semantics></math> acts in the cell. The polynomial stays; density and pressure are kept positive as above. In the shock tube the overshoot falls from 0.048 to 0.0027.</p>
+<p><b>Time.</b> Time-accurate either explicitly with SSP-RK3 or implicitly with Alexander's three-stage diagonally implicit method of third order (measured 2.55 and 2.83). Steady with a Newton method and growing pseudo-time step, running the degrees from 0 to P in turn. GMRES solves the linear system with matrix-free products; the preconditioner is the incomplete factorisation of the block matrix, one block per cell.</p>
+<p>Measured orders: isentropic vortex in the plane 1.86 / 2.85 / 3.83 for P 1 to 3, in space 2.86 for P 2; Couette flow with viscous heating 1.76 / 2.96 / 3.80. What this gains in three cases:</p>
+<table>
+  <tr><th>Case</th><th>Method</th><th>Cells</th><th>Drag coefficient</th><th>Run time</th></tr>
+  <tr><td rowspan="4">Cylinder, Mach 0.38, inviscid (exact: 0)</td><td>finite volumes</td><td>4608</td><td>0.0017</td><td>6 s</td></tr>
+  <tr><td>P 1</td><td>1152</td><td>0.0009</td><td>6 s</td></tr>
+  <tr><td>P 2</td><td>1152</td><td>0.00001</td><td>60 s</td></tr>
+  <tr><td>P 3</td><td>288</td><td>0.00001</td><td>14 s</td></tr>
+  <tr><td rowspan="3">Laminar plate, Re 10<sup>4</sup> (Blasius: 0.0133)</td><td>finite volumes</td><td>3328</td><td>0.0135</td><td>–</td></tr>
+  <tr><td>P 2</td><td>208</td><td>0.0135</td><td>17 s</td></tr>
+  <tr><td>P 3</td><td>108</td><td>0.0135</td><td>26 s</td></tr>
+</table>
+<p>For the cylinder the coefficient is per depth of the cell layer, as the computation reports it. With P 3 and a sixteenth of the cells the error is a hundred times smaller. A cell costs far more, though: for an error that second order already reaches, the effort does not pay. For the 15° wedge at Mach 2 (30 × 15 cells, P 2) the pressure ratio across the shock is 0.15 % off the exact solution. With straight edges P 3 does not converge at the cylinder – the same finding as for the Ringleb flow.</p>
+<p>On the command line and in the app a case only needs <code>-loeser:hoch</code>, with <code>-hochgrad:P</code> (0 to 6, default 2), <code>-hochgeometrie:1|2</code>, <code>-hochstoss:nein|ja|THRESHOLD[,STRENGTH]</code>, <code>-hochfolge:ja|nein</code>, <code>-hochspeicher:MB</code>; time-accurate with <code>-bis:</code>, implicit with <code>-zeitschritt:</code>. <code>-hochaus:</code> writes the polynomials on subdivided cells, <code>-aus:</code> the cell means, from which a restart can also begin.</p>
+
 <h2 id="aufruf">On the command line</h2>
 <p><code>java cmd.cfd.Stroemung -op:hochordnung -hochfall:wirbel|ringleb|sod [-n:8,16,...] [-hochgrad:P] [-hochgeometrie:Q] [-hochkorrektur:dg|g2|ga] [-fluss:roe|rusanov] [-hochbegrenzung:aus|komponenten|charakteristisch] [-hochsensor:S] [-hochpositiv:ja|nein] [-hochverbogen:A] [-hochwand:ja|nein] [-cfl:] [-bis:] [-ordnungen:] [-schritte:] [-aus:FILE.csv]</code></p>
 <p>One line per mesh with degrees of freedom, run, L1/L2/L∞ of density and L2 of entropy, from the second mesh on the observed order, and, where there were any, the number of halved steps and of positivity interventions (since 2026-12-07; Sod P 2 without limiter on 100 cells: “Positivitaet 318-mal”); <code>-aus:</code> writes the cell means of the last mesh. Return 0, 1 for wrong switches, 4 if a steady run did not converge, 5 if the computation aborts (for example Sod without limiter and without positivity: a state without speed of sound; the line <code>ABBRUCH Netz N: …</code> gives the reason). Example: <code>-hochfall:wirbel -hochgrad:3 -n:8,16</code> gives 7.3e-4 and 4.3e-5, order 4.09, in two seconds.</p>
 
 <h2 id="grenzen">Limits</h2>
 <ul>
-  <li>Two-dimensional only, quadrilaterals on a structured mesh only, inviscid only. Viscous fluxes, triangles and 3D are missing.</li>
-  <li>Explicit only (SSP-RK3). Steady runs with walls need many steps (Ringleb 32 × 16, P 1, with walls 84,000 steps to 1e-5). At walls P ≥ 2 needs curved wall edges.</li>
-  <li>Not in the finite-volume solver, not in the app.</li>
+  <li>Flux reconstruction: two-dimensional only, quadrilaterals on a structured mesh only, inviscid only, explicit only (SSP-RK3). Steady runs with walls need many steps (Ringleb 32 × 16, P 1, with walls 84,000 steps to 1e-5). At walls P ≥ 2 needs curved wall edges. Its limiter replaces the whole polynomial by a linear one.</li>
+  <li>Galerkin (since 2026-12-23): hexahedra only, ideal gas only, laminar or inviscid, frame at rest; turbulence, species and rotation are rejected. The block matrix grows with <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mi>P</mi><mo>+</mo><mn>1</mn><msup><mrow><mo stretchy="false">)</mo></mrow><mrow><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">(P+1)^6</annotation></semantics></math> per cell in space; if memory does not suffice, only the block of the cell itself remains and the computation becomes slow.</li>
   <li>SBP-SAT (since 2026-12-07): one block, no shock capturing, no artificial dissipation inside, explicit only; on the command line only for the vortex and the density wave.</li>
   <li>Real gas (since 2026-12-14): single phase only – a state inside the two-phase region stops the computation; with SBP-SAT only the central two-point flux, hence without entropy stability; on the command line only for the density wave.</li>
-  <li>The limiter replaces the whole polynomial by a linear one; methods that keep high order next to the shock (subcells, artificial viscosity) are missing.</li>
 </ul>
 
 <footer>
-envisionz-framework-cfd · Background to <a href="index.html#verfahren">Spatial discretisation</a> · Probes: <code>Flussrekonstruktionprobe</code>, <code>Hochordnungkommandoprobe</code>, <code>SbpSatprobe</code> · Sources R230 to R235, R242 to R244
+envisionz-framework-cfd · Background to <a href="index.html#verfahren">Spatial discretisation</a> · Probes: <code>Flussrekonstruktionprobe</code>, <code>Hochordnungkommandoprobe</code>, <code>SbpSatprobe</code>, <code>Galerkinprobe</code>, <code>Hochkommandoprobe</code> · Sources R230 to R235, R242 to R244, R400 to R402
 </footer>
 </div>
 </main>

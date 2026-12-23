@@ -240,6 +240,7 @@ math[display="block"]{margin:10px 0}
 <a class="rubrik" href="#mkv">Matroska and WebM</a>
 <a class="rubrik" href="#schaden">Damage in the video stream</a>
 <a class="unterseite" href="schaeden.html">Background</a>
+<a class="rubrik" href="#dv">DV from tape</a>
 <a class="rubrik" href="#erkennung">What kind of file is this?</a>
 <a class="rubrik" href="#einsatz">Usage matrix in the framework</a>
 </div>
@@ -328,11 +329,11 @@ math[display="block"]{margin:10px 0}
 <figure class="kopfbild"><img src="../../bilder/media/kopf.svg" alt="Schematic: sectors, file systems ISO 9660, UDF and IFO, the VOB packet sequence of picture, sound and navigation, the elementary streams with time stamps and the four finding levels."><figcaption>Schematic: from sector to elementary stream, every statement as a graded finding.</figcaption></figure>
 
 <div class="zahlen">
-  <div class="zahl"><b>24</b><span>classes in 6 packages</span></div>
+  <div class="zahl"><b>34</b><span>classes in 9 packages</span></div>
   <div class="zahl"><b>0</b><span>dependencies; JDK only</span></div>
   <div class="zahl"><b>4</b><span>finding levels: INFO, ACHTUNG, FALLE, LUECKE</span></div>
   <div class="zahl"><b>2048 / 2352</b><span>bytes per sector, ordinary and raw image, recognised by the sync pattern</span></div>
-  <div class="zahl"><b>9</b><span>probe classes with 375 checks</span></div>
+  <div class="zahl"><b>14</b><span>probe classes</span></div>
 </div>
 
 <h2 id="grundsaetze">Principles of the module</h2>
@@ -552,11 +553,27 @@ if (p.vollstaendig()) System.out.printf("offset %.3f s%n", p.versatzSekunden());
 </div>
 
 <!-- =============================================================== FILE TYPE -->
+<h2 id="dv">DV from tape <span class="paket">envisionz.media.dv</span></h2>
+
+<div class="karte">
+  <h3><code>DvDatei</code>, <code>DvRahmen</code>, <code>DvTon</code>, <code>DvBefunde</code> – what the camera wrote alongside</h3>
+  <p class="zweck">A DV frame always has the same size (120,000 bytes with 480 lines, 144,000 with 576) and carries everything with it: picture, sound, time code and auxiliary data. From it <code>DvRahmen</code> reads the time code, <b>the date and time of recording</b>, the aspect ratio, the mark for the start of a recording and the blocks that the playback device replaced because of a tape error. <code>DvBefunde</code> samples the whole file and narrows down by bisection where one recording ends and the next begins: there the camera clock or the time code jumps. Date and time are what the camera states – a clock set wrongly is in the data just the same.</p>
+  <p>The sound is scattered over the frame, 16 bits at 32, 44.1 or 48 kHz or 12 bits at 32 kHz (non-linear, expanded to 16 bits). Unreadable values are marked on the tape and are filled in from their neighbours. If only the frames carry the sound (raw file, AVI type 1), a sound track of its own is made from it; AVI type 2 brings one along.</p>
+  <div class="gitter">
+    <div class="feld"><h4>Methods</h4><ul class="meth">
+      <li><code>DvDatei.oeffne(Path)</code>, <code>istDv(Path)</code>, <code>spuren()</code>, <code>probe(spur, i)</code>, <code>angaben()</code>, <code>befundeZu(quelle, spur)</code></li>
+      <li><code>DvRahmen.zeitcode()</code>, <code>aufnahme()</code>, <code>breitbild()</code>, <code>verschraenkt()</code>, <code>aufnahmebeginn()</code>, <code>ersetzt()</code>, <code>bildpunkt()</code></li>
+      <li><code>DvTon.angaben(rahmen)</code>, <code>werte(rahmen, angaben)</code>, <code>pcm(rahmen, kanaele)</code>; <code>DvBefunde.aufnahmen()</code></li></ul></div>
+    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip">app-forensik: Steckbrief, ForensikPanel, Mp4Ton</span><span class="chip">framework-video: DvDekoder</span></div>
+      <h4 style="margin-top:10px">What for</h4><p>Transferred camcorder tapes: when they were recorded, where recordings adjoin and where the tape is damaged.</p></div>
+  </div>
+</div>
+
 <h2 id="erkennung">What kind of file is this? <span class="paket">envisionz.media.erkennung</span></h2>
 
 <div class="karte">
   <h3><code>Erkenner</code> and <code>Dateiart</code> – container and video stream separately</h3>
-  <p class="zweck">Reads the identifiers every container carries at a known position and reports container (elementary stream, program and transport stream, AVI, QuickTime/MP4, Matroska, DVD IFO) and video stream (MPEG-1/2, MPEG-4 Part 2, H.264, MJPEG, DV, Indeo, Cinepak, uncompressed) separately. Inferring the codec from the container regularly goes wrong; for a restoration the video stream decides. Readable today are MPEG-1 and MPEG-2.</p>
+  <p class="zweck">Reads the identifiers every container carries at a known position and reports container (elementary stream, program and transport stream, AVI, QuickTime/MP4, Matroska, DVD IFO) and video stream (MPEG-1/2, MPEG-4 Part 2, H.264, H.265, MJPEG, DV, Indeo, Cinepak, uncompressed) separately. Inferring the codec from the container regularly goes wrong; for a restoration the video stream decides. Readable today are MPEG-1, MPEG-2, H.264, H.265, Motion JPEG and DV; whether the particular variant works (colour format, bit depth, data rate) is stated in the findings for the track.</p>
   <div class="gitter">
     <div class="feld"><h4>Methods</h4><ul class="meth">
       <li><code>Erkenner.erkennen(byte[] kopf)</code> → <code>Dateiart(behaelter, bildstrom, kennung, breite, hoehe, bemerkung)</code></li>
@@ -578,7 +595,7 @@ if (p.vollstaendig()) System.out.printf("offset %.3f s%n", p.versatzSekunden());
 <div class="hinweis"><code>Bitfehler</code> and file-type detection are verified but have no callers outside the probes yet; <code>Elementarstrom</code> and <code>Tonauszug</code> are used via <code>Vobs</code>.</div>
 
 <footer>
-envisionz-framework-media · 18 classes in 5 packages · no dependencies · probes: <code>pruefen.cmd --nur framework-media</code>
+envisionz-framework-media · 34 classes in 9 packages · no dependencies · probes: <code>pruefen.cmd --nur framework-media</code>
 </footer>
 </div>
 </main>
