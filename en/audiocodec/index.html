@@ -229,6 +229,7 @@ math[display="block"]{margin:10px 0}
 <a class="eintrag" href="../audio/index.html">framework-audio</a>
 <a class="eintrag aktiv" href="index.html">framework-audiocodec</a>
 <div class="rubriken">
+<a class="rubrik" href="#wozu">Purpose</a>
 <a class="rubrik" href="#grundsaetze">Principles of the module</a>
 <a class="rubrik" href="#kodierer">Encoder and decoder</a>
 <a class="unterseite" href="rahmen.html">Frames and subframes</a>
@@ -268,6 +269,8 @@ math[display="block"]{margin:10px 0}
 <div class="gruppenliste" data-gruppe="10">
 <a class="eintrag" href="../chiffre/index.html">framework-chiffre</a>
 <a class="eintrag" href="../usb/index.html">framework-usb</a>
+<a class="eintrag" href="../web/index.html">framework-web</a>
+<a class="eintrag" href="../katalog/index.html">framework-katalog</a>
 </div>
 <div class="gruppe" data-gruppe="11">Applications</div>
 <div class="gruppenliste" data-gruppe="11">
@@ -331,7 +334,7 @@ math[display="block"]{margin:10px 0}
 <header class="titel">
   <div class="modul">envisionz-framework-audiocodec</div>
   <h1>Every sample comes back unchanged</h1>
-  <p class="unter">Function overview for the presentation of the N-Visionz framework, as of 28 Sep 2026. An own lossless audio encoder
+  <p class="unter">Module overview, reviewed on 23 Dec 2026. An own lossless audio encoder
   with its own stream format EVAS: stereo decomposition, fixed and LPC predictors, Golomb-Rice or a range coder with a context model,
   batch runs over whole collections – and, as the first building block of the lossy path, MDCT and filter bank.
   For each method: purpose, API, use in the framework, applications, examples. The examples are shortened.
@@ -341,13 +344,17 @@ math[display="block"]{margin:10px 0}
 <figure class="kopfbild"><img src="../../bilder/audiocodec/kopf.svg" alt="A generated signal, below it its much smaller LPC residual on the same scale, at the bottom the EVAS stream as a shorter bar next to the raw PCM size."><figcaption>Computed with <code>Lpcpraediktor</code> and <code>Kodierer</code>: signal, residual and stream size; the stream was read back bit-exactly.</figcaption></figure>
 
 <div class="zahlen">
-  <div class="zahl"><b>20</b><span>classes in one package, no third-party library</span></div>
+  <div class="zahl"><b>23</b><span>classes in one package, no third-party library</span></div>
   <div class="zahl"><b>3</b><span>methods in the same stream: Golomb-Rice, range coder and range coder with a sliding context</span></div>
   <div class="zahl"><b>32</b><span>largest LPC order, plus fixed predictors 0…4</span></div>
   <div class="zahl"><b>27 / 27</b><span>real music tracks (101 min) back bit-exact, Rice overall 1.88 : 1</span></div>
-  <div class="zahl"><b>9</b><span>probe classes with 274 checks</span></div>
-  <div class="zahl"><b>57</b><span>counter-probes</span></div>
+  <div class="zahl"><b>11</b><span>probe classes</span></div>
+  <div class="zahl"><b>86</b><span>counter-probes</span></div>
 </div>
+
+<h2 id="wozu">Purpose</h2>
+<p>A lossless encoder makes audio data smaller without a single sample coming out differently on decoding. This module is such an encoder with a stream format of its own, EVAS. It predicts every sample from the previous ones, uses the relation between left and right channel and stores only the small remainder, with a coding that adapts to the data.</p>
+<p>Whether a change is better is decided by the output size with a bit-identical way back; measurement runs over whole collections. As a first building block for a later lossy path, MDCT and filter bank are already included.</p>
 
 <h2 id="grundsaetze">Principles of the module</h2>
 <div class="grundsatz">
@@ -371,7 +378,7 @@ math[display="block"]{margin:10px 0}
       <li><code>kodiere(Ganzsignal)</code> → <code>byte[]</code>; <code>SYNCHRONWORT = 0xFF5A</code></li>
       <li><code>new Dekodierer().nachsichtig(b).dekodiere(strom)</code> → <code>Ganzsignal</code>; <code>uebersprungeneRahmen()</code></li>
       <li><code>Dekodierer.liesKopf(strom)</code>, <code>Dekodierer.pruefsummePasst(strom, signal)</code></li></ul></div>
-    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip">commandline-audiocodec: kodiere, dekodiere, pruefe, flac</span><span class="chip">internal: Stapellauf</span></div>
+    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip">commandline-audiocodec: kodiere, dekodiere, pruefe, flac</span><span class="chip">internal: Stapellauf</span><span class="chip">app-audio: Ausgabe, Systemklangaufnahme</span></div>
       <h4 style="margin-top:10px">What for</h4><p>Shrink audio archives losslessly; baseline and frame for a later lossy codec.</p></div>
   </div>
   <div class="bsp"><h4>Example – encode, get back, compare</h4>
@@ -513,8 +520,9 @@ Audiocodec -op:flac -in:./sammlung -bericht:vergleich.md</code></pre></div>
 <h2 id="einsatz">Usage matrix in the framework</h2>
 <p class="einl">Which modules use which parts today, counted in the source code (excluding probes).</p>
 <table>
-  <tr><th>Module</th><th>Encoder / decoder</th><th>EVAS header</th><th>Prediction</th><th>Entropy coding</th><th>Batch run</th><th>MDCT / filter bank</th><th>What for</th></tr>
-  <tr><td>commandline-audiocodec</td><td class="x">●</td><td class="x">●</td><td class="x">●</td><td></td><td class="x">●</td><td></td><td>Encode, decode, check, batch run, profile, FLAC comparison</td></tr>
+  <tr><th>Module</th><th>Classes used</th><th>What for</th></tr>
+  <tr><td>app-audio</td><td><code>Kodierer</code></td><td>Audio app: load, play, record, export</td></tr>
+  <tr><td>commandline-audiocodec</td><td><code>Dekodierer</code>, <code>Kodierer</code>, <code>Lpcpraediktor</code>, <code>Quantisierer</code> …</td><td>Encode, decode, check, batch run, profile, FLAC comparison</td></tr>
 </table>
 <div class="hinweis">The lossy method 4 (quantised MDCT coefficients) stands next to the three lossless ones in the same stream. There the round trip is deliberately inexact; the criterion is the measures from framework-audiometrik, there is no listening test. Batch run and FLAC comparison stay with the lossless methods.</div>
 
@@ -527,7 +535,7 @@ Audiocodec -op:flac -in:./sammlung -bericht:vergleich.md</code></pre></div>
 </div>
 
 <footer>
-envisionz-framework-audiocodec · 20 classes · dependency: framework-audiometrik · command line: envisionz-commandline-audiocodec (<code>cmd.audiocodec.Audiocodec</code>) · probes: <code>pruefen.cmd --nur framework-audiocodec</code>
+envisionz-framework-audiocodec · 23 classes · dependency: framework-audiometrik · command line: envisionz-commandline-audiocodec (<code>cmd.audiocodec.Audiocodec</code>) · probes: <code>pruefen.cmd --nur framework-audiocodec</code>
 </footer>
 </div>
 </main>

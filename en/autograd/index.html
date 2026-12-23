@@ -221,6 +221,7 @@ math[display="block"]{margin:10px 0}
 <div class="gruppenliste" data-gruppe="8">
 <a class="eintrag aktiv" href="index.html">framework-autograd</a>
 <div class="rubriken">
+<a class="rubrik" href="#wozu">Purpose</a>
 <a class="rubrik" href="#grundsaetze">Principles of the module</a>
 <a class="rubrik" href="#kern">Tensor, operations, gradient check</a>
 <a class="unterseite" href="ableitungen.html">Derivatives</a>
@@ -277,6 +278,8 @@ math[display="block"]{margin:10px 0}
 <div class="gruppenliste" data-gruppe="10">
 <a class="eintrag" href="../chiffre/index.html">framework-chiffre</a>
 <a class="eintrag" href="../usb/index.html">framework-usb</a>
+<a class="eintrag" href="../web/index.html">framework-web</a>
+<a class="eintrag" href="../katalog/index.html">framework-katalog</a>
 </div>
 <div class="gruppe" data-gruppe="11">Applications</div>
 <div class="gruppenliste" data-gruppe="11">
@@ -340,7 +343,7 @@ math[display="block"]{margin:10px 0}
 <header class="titel">
   <div class="modul">envisionz-framework-autograd</div>
   <h1>Reverse-mode differentiation in pure Java – from tensor to language model</h1>
-  <p class="unter">Function overview for the presentation of the N-Visionz framework, as of 28 Sep 2026. Reverse-mode automatic differentiation,
+  <p class="unter">Module overview, reviewed on 23 Dec 2026. Reverse-mode automatic differentiation,
   transformer building blocks, optimiser and weight storage, tokeniser and language-model training, a differentiable spectral model
   of the formant voice, corpus vetting and an optional float matrix path with the companion module envisionz-framework-autograd-vector.
   For each method: purpose, API, use in the framework, applications, examples. The examples are shortened.
@@ -357,6 +360,10 @@ math[display="block"]{margin:10px 0}
   <div class="zahl"><b>4.2–5.2×</b><span>Vector API versus the double path (measured, AVX-512, one core)</span></div>
   <div class="zahl"><b>5 + 1</b><span>probe classes, 18 + 1 test files (autograd, autograd-vector)</span></div>
 </div>
+
+<h2 id="wozu">Purpose</h2>
+<p>Whoever trains a model needs the derivative of the error with respect to every weight. Reverse-mode automatic differentiation provides it by recording the computation and running it backwards. This module implements that in pure Java and builds on it the parts of a transformer, optimisers, saving of weights, tokenisers and the training of a language model.</p>
+<p>It is deliberately not a general deep-learning framework but contains what the models in the workspace need, such as a language model of its own and a differentiable model of the formant voice. Training and use run through the same code, and every operation is checked against difference quotients, because a wrong gradient does not crash but only learns worse.</p>
 
 <h2 id="grundsaetze">Principles of the module</h2>
 <div class="grundsatz">
@@ -383,7 +390,7 @@ math[display="block"]{margin:10px 0}
       <li><code>softmaxLastDim</code>, <code>gelu</code>, <code>relu</code>, <code>tanh</code>, <code>sigmoid</code>, <code>softplus</code>, <code>silu</code>, <code>swiglu</code>, <code>sin</code>, <code>cos</code>, <code>exp</code>, <code>log</code>, <code>sqrt</code>, <code>square</code>, <code>scalarMinus</code>, <code>dropout</code></li>
       <li><code>layerNorm</code>, <code>rmsNorm</code>, <code>embedding</code>, <code>sum</code>, <code>mean</code>, <code>crossEntropyLoss</code> (fused with softmax), <code>mseLoss</code>, <code>l1Loss</code></li>
       <li><code>Ops.parallelMatmulThreshold</code> (250,000 multiplications)</li></ul></div>
-    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip">app-neural: SequencePanel (language model), Textprobe</span><span class="chip">internal: nn, lm, text, dsp</span></div>
+    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip">app-neural: SequencePanel (language model), Textprobe</span><span class="chip">internal: nn, lm, text, dsp</span><span class="chip">framework-autograd-opencl: GpuSchritt</span><span class="chip">framework-ocr: Zeilenerkenner, Zeilennetz, Zeilentraining</span></div>
       <h4 style="margin-top:10px">What for</h4><p>Any model that learns from gradients: small networks, transformers, fitting physical models to measurements.</p></div>
   </div>
   <div class="bsp"><h4>Example – fitting a small network with Adam</h4>
@@ -432,7 +439,7 @@ boolean gut = r.passed(1e-6);</code></pre></div>
       <li><code>new Embedding(rnd, count, dim)</code>, <code>forward(int[] ids)</code></li>
       <li><code>new LayerNorm(d[, eps])</code> (eps 1e-5), <code>new RmsNorm(d[, eps])</code> (eps 1e-6)</li>
       <li><code>Init.xavier(rnd, fanIn, fanOut)</code>, <code>he(…)</code>, <code>normal(rnd, σ, shape…)</code>, <code>uniform</code>, <code>constant</code></li></ul></div>
-    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip">app-neural: SequencePanel (Embedding)</span><span class="chip">internal: transformer, SprachmodellTrainer</span></div>
+    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip">app-neural: SequencePanel (Embedding)</span><span class="chip">internal: transformer, SprachmodellTrainer</span><span class="chip">framework-autograd-opencl: GpuSchritt</span><span class="chip">framework-ocr: Zeilennetz</span></div>
       <h4 style="margin-top:10px">What for</h4><p>The basic blocks of any network: mapping features, embedding symbols, bringing activations to a fixed scale.</p></div>
   </div>
 </div>
@@ -447,7 +454,7 @@ boolean gut = r.passed(1e-6);</code></pre></div>
       <li><code>new PositionalEncoding(maxLen, d)</code>, <code>add(x)</code></li>
       <li><code>new LanguageModelHead(embedding, withBias)</code> (tied) or <code>(rnd, vocab, dModel, withBias)</code>, <code>isTied()</code></li>
       <li><code>SwiGluFeedForward.hiddenForEqualParams(dFF)</code> – rounds 2/3 · dFF down so that <code>MODERN</code> is not larger than <code>CLASSIC</code></li></ul></div>
-    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip">app-neural: SequencePanel (model CLASSIC/MODERN)</span><span class="chip">internal: SprachmodellTrainer, text.Sampler</span></div>
+    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip">app-neural: SequencePanel (model CLASSIC/MODERN)</span><span class="chip">internal: SprachmodellTrainer, text.Sampler</span><span class="chip">framework-autograd-opencl: GpuSchritt</span><span class="chip">framework-ocr: Zeilennetz</span></div>
       <h4 style="margin-top:10px">What for</h4><p>Language models, sequence-to-sequence mapping (e.g. phoneme sequence to duration and fundamental frequency for the voice), surrogate models over sequences.</p></div>
   </div>
   <div class="bsp"><h4>Example – small language model with a tied output head</h4>
@@ -483,7 +490,7 @@ Tensor loss = Ops.crossEntropyLoss(kopf.forward(h), ziele);</code></pre></div>
       <li><code>zeroGrad()</code>, <code>step()</code>, <code>gradNorm()</code>, <code>steps()</code></li>
       <li><code>state()</code> → <code>State(step, m, v)</code>, <code>restore(s)</code></li>
       <li><code>Adam.schedule(step, warmup, total, peakLr, minLr)</code></li></ul></div>
-    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip frei">ready, no callers outside the probes yet</span><span class="chip">internal: SequenceTrainer, SprachmodellTrainer, Checkpoint</span></div>
+    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip">internal: SequenceTrainer, SprachmodellTrainer, Checkpoint</span><span class="chip">framework-autograd-opencl: GpuSchritt</span><span class="chip">framework-ocr: Zeilenerkenner, Zeilentraining</span></div>
       <h4 style="margin-top:10px">What for</h4><p>Every training run in the module; the learning-rate schedule depends on the total number of steps.</p></div>
   </div>
 </div>
@@ -496,7 +503,7 @@ Tensor loss = Ops.crossEntropyLoss(kopf.forward(h), ziele);</code></pre></div>
       <li><code>WeightIO.save(path, params[, prov])</code>, <code>load(path, params)</code>, <code>readHeader(path)</code></li>
       <li><code>Provenance(modelId, parentId, architecture, steps, note)</code>, <code>none()</code>, <code>sharesAncestorWith(o)</code></li>
       <li><code>Checkpoint.save(weights, params, prov, opt)</code>, <code>load(weights, params, opt)</code> → <code>Loaded</code>, <code>optimizerPath(weights)</code></li></ul></div>
-    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip frei">ready, no callers outside the probes yet</span><span class="chip">internal: SequenceTrainer, SprachmodellTrainer</span></div>
+    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip">internal: SequenceTrainer, SprachmodellTrainer</span><span class="chip">framework-ocr: Modellvorrat, Zeilenerkenner, Zeilentraining</span></div>
       <h4 style="margin-top:10px">What for</h4><p>Interrupting long runs and resuming them bit-identically; shipping and comparing models; recording the family tree of models.</p></div>
   </div>
   <div class="bsp"><h4>Example – writing a checkpoint and resuming later</h4>
@@ -573,7 +580,7 @@ bpe.speichere(Path.of("bpe.txt"));</code></pre></div>
       <li><code>new TextKorpus(datei, bpe[, sequenzLaenge, blockZeichen])</code>, iteration over <code>Paar(vorher, nachher)</code>, <code>alle(hoechstens)</code>, <code>paareGeschaetzt()</code></li>
       <li><code>new SprachmodellTrainer(vokabular, Einstellungen)</code>, <code>trainiere(Iterable&lt;Paar&gt;)</code> → <code>Ergebnis</code> (<code>perplexitaet()</code>), <code>vorwaerts(ids, maske, rnd, training)</code>, <code>parameterZahl()</code></li>
       <li><code>new Sampler(saat)</code>, <code>naechstes(logits, temperatur, topK)</code>, <code>waehleGroesstes(logits)</code>, <code>erzeuge(modell, start, anzahl, temperatur, topK)</code></li></ul></div>
-    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip frei">ready, no callers outside the probes yet</span></div>
+    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip">app-neural: SequencePanel, Textprobe</span><span class="chip">framework-autograd-opencl: GpuSchritt</span></div>
       <h4 style="margin-top:10px">What for</h4><p>A trial run on TinyStories with published reference values; later technical corpora.</p></div>
   </div>
   <div class="bsp"><h4>Example – training and letting it continue a text</h4>
@@ -674,7 +681,7 @@ System.out.println(CorpusLoader.summary(e, 20));</code></pre></div>
       <li><code>MatmulKernel</code>: <code>name()</code>, <code>priority()</code>, <code>isAvailable()</code>, <code>matmul(a, b, c, M, K, N)</code>, <code>matmulNT(a, bT, c, M, K, N)</code> – add into <code>c</code></li>
       <li><code>Kernels.kernel()</code>, <code>verfuegbare()</code> (available), <code>setKernel(k)</code>, <code>beschreibung()</code> (description)</li>
       <li><code>FloatKernels.matmul</code>, <code>matmulNT</code>, <code>matmulNaiv</code>, <code>toFloat</code>, <code>toDouble</code>; block sizes <code>blockM</code>, <code>blockK</code>, <code>blockN</code></li></ul></div>
-    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip">autograd-vector: VectorKernel (provider)</span><span class="chip">internal: Ops.matmul (switch)</span></div>
+    <div class="feld"><h4>Used in</h4><div class="einsatz"><span class="chip">autograd-vector: VectorKernel (provider)</span><span class="chip">internal: Ops.matmul (switch)</span><span class="chip">framework-autograd-opencl: OpenClKernel</span></div>
       <h4 style="margin-top:10px">What for</h4><p>Training runs with millions of parameters; gradient checking and bit-exact comparisons stay on the <code>double</code> path.</p></div>
   </div>
   <div class="bsp"><h4>Example – switching on the fast path and logging it</h4>
@@ -702,9 +709,12 @@ System.out.println(Kernels.beschreibung());    // e.g. "Matrixkern: Vector API (
 <h2 id="einsatz">Usage matrix in the framework</h2>
 <p class="einl">Which modules use which parts today, counted in the source code (probes excluded).</p>
 <table>
-  <tr><th>Module</th><th>Tensor &amp; Ops</th><th>Network blocks</th><th>Sequence training</th><th>Text</th><th>Optimiser &amp; storage</th><th>Spectral model</th><th>Corpus</th><th>Matrix kernels</th><th>What for</th></tr>
-  <tr><td>app-neural</td><td class="x">●</td><td class="x">●</td><td class="x">●</td><td class="x">●</td><td></td><td></td><td></td><td></td><td>Language-model workflow: tokeniser, model, training, text probe</td></tr>
-  <tr><td>framework-autograd-vector</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="x">●</td><td>Vector kernel as ServiceLoader provider</td></tr>
+  <tr><th>Module</th><th>Classes used</th><th>What for</th></tr>
+  <tr><td>app-neural</td><td><code>Ops</code>, <code>Tensor</code>; lm: <code>Sampler</code>, <code>SequenceTrainer</code>; nn: <code>Embedding</code>, <code>EncoderBlock</code>, <code>LanguageModelHead</code>, <code>MultiHeadAttention</code> …; text: <code>BytePairEncoder</code>, <code>IntentDataGenerator</code></td><td>Language-model workflow: tokeniser, model, training, text probe</td></tr>
+  <tr><td>framework-autograd-opencl</td><td><code>Tensor</code>; fast: <code>BlockedKernel</code>, <code>MatmulKernel</code>; nn: <code>EncoderBlock</code>, <code>Linear</code>, <code>Module</code>, <code>MultiHeadAttention</code> …; optim: <code>Adam</code>; text: <code>SprachmodellTrainer</code></td><td>Matrix kernel and training step on the GPU</td></tr>
+  <tr><td>framework-autograd-vector</td><td><code>MatmulKernel</code></td><td>Vector kernel as ServiceLoader provider</td></tr>
+  <tr><td>framework-ocr</td><td><code>Checkpoint</code>, <code>Faltung</code>, <code>Fremdverlust</code>, <code>Ops</code> …; nn: <code>EncoderBlock</code>, <code>Linear</code>, <code>Module</code>, <code>TransformerEncoder</code>; optim: <code>Adam</code></td><td>Character and line recognition</td></tr>
+  <tr><td>launcher-multi</td><td><code>ParallelBenchmark</code></td><td>Launcher with all apps</td></tr>
 </table>
 <div class="hinweis">The spectral model, corpus vetting, <code>GradCheck</code> and the weight storage are verified but not connected outside the probes; <code>Adam</code> and the storage run inside the trainers. Obvious next steps: the run on the real speech corpus (stage 1: duration and fundamental frequency) and the connection to framework-voice.</div>
 
