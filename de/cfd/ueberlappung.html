@@ -347,7 +347,7 @@ math[display="block"]{margin:10px 0}
 <header class="titel">
   <div class="modul">envisionz-framework-cfd · envisionz.cfd.erzeugen · envisionz.cfd.netz · envisionz.cfd.rand</div>
   <h1>Octree, Schnittzellen und überlappende Netze – Hintergrund</h1>
-  <p class="unter">Drei Wege zu einem Netz, wenn sich eine Geometrie nicht in Blöcke zerlegen lässt: Würfel, die an der Oberfläche geschnitten werden; Prismenlagen an der Wand mit einem solchen Kern; und Bauteilnetze, die in ein Grundnetz gelegt werden – überlappend mit Interpolation oder genau eingeschnitten. Mit Herleitungen, Annahmen, Prüfungen und Grenzen.</p>
+  <p class="unter">Vier Wege zu einem Netz, wenn sich eine Geometrie nicht in Blöcke zerlegen lässt: Würfel, die an der Oberfläche geschnitten werden; Prismenlagen an der Wand mit einem solchen Kern; Säulen an der Wand mit einem Voronoi-Kern, dessen Flächen von selbst senkrecht stehen; und Bauteilnetze, die in ein Grundnetz gelegt werden – überlappend mit Interpolation oder genau eingeschnitten. Mit Herleitungen, Annahmen, Prüfungen und Grenzen.</p>
 </header>
 
 <h2 id="worum">Worum es geht</h2>
@@ -382,10 +382,195 @@ math[display="block"]{margin:10px 0}
 
 <p><b>Der Schnitt ist ein Zählproblem, kein Rechenproblem.</b> Rundungsfehler dürfen nicht entscheiden, ob zwei Flächen eine Kante teilen. Deshalb entstehen Knoten nur aus Paaren – Dreiecksseite und Gitterebene, Dreieck und Gitterkante – und jedes Paar bekommt genau einen Knoten, den alle Nachbarn benutzen. Auf den Gitterkanten wechselt „innen“ und „außen“ an jedem Durchstoßpunkt; der Rest folgt aus der Nachbarschaft. Damit keine Ecke genau auf einer Gitterebene liegt, ist das Gitter gegen die Oberfläche versetzt; gelingt der Schnitt nicht, wird es verschoben. Das Volumen des Netzes ist bis auf Rundung das der Oberfläche.</p>
 <p><b>Kleine und schiefe Zellen.</b> Ein Schnitt hinterlässt beliebig kleine Reste; in einem expliziten Verfahren bestimmt der kleinste den Zeitschritt. Zellen unter einem Viertel ihres Würfels werden mit einem Nachbarn verschmolzen. Unter den Nachbarn zählt nicht nur die gemeinsame Fläche, sondern vor allem, wie gerade die Flächen der vereinten Zelle danach stehen: der Winkel zwischen Flächennormale und Verbindung der Mitten, und dass die Fläche nicht ganz am Rand dieser Verbindung liegt. Auch große Zellen werden verschmolzen, wenn sonst eine Fläche zu schief stehen bliebe.</p>
+<p><b>Umgeklappte Zellen.</b> Ist ein Schnittrest sehr groß gegen das, was die Oberfläche dort verlangt, etwa an einer Wand mit scharfem Knick zwischen groben Würfeln, hilft auch das Verschmelzen nicht: die Mitte der vereinten Zelle liegt dann auf der falschen Seite einer ihrer Flächen. Solche Stellen meldet der Schnitt mit den Dreiecken, die sie berühren; dort wird der Würfel halbiert und noch einmal geschnitten, höchstens dreimal. Das Gitter zu verschieben, half dagegen nicht. Von 72 absichtlich schief gebauten Quadern waren ohne diese Regel acht ungültig, mit ihr noch drei: alle drei haben eine Schneide von 21° und Wandlagen, die für das Kerngitter zu dick sind. Die Netzprüfung meldet solche Netze.</p>
+
+<p><b>Eine Fläche je Zellpaar.</b> Nach dem Schneiden und Verschmelzen können zwei Zellen über mehrere kleine Flächen aneinander grenzen, etwa die Stücke einer Würfelseite und eines Schnitts. Jede für sich liegt schief zur Verbindung der Mitten; zusammen heben sich die Schiefen weitgehend auf. Solche Teilflächen werden deshalb zu einer, solange ihr gemeinsamer Rand ein einfacher Zug ist und sie keinen Knick über 40° bilden. Die Summe der Flächenvektoren jeder Zelle bleibt dabei exakt null, denn der Vektor einer Fläche hängt nur von ihrem Rand ab. An einem Würfel mit Loch fällt der größte Winkel dadurch von 69,7° auf 45,2°, in einer Kehle von 83,2° auf 75,1°.</p>
 
 <h2 id="lagen">Prismenlagen mit Octree-Kern</h2>
-<p>Die Wandlagen entstehen wie beim <a href="netz.html#raum">hybriden Netz mit Tetraederkern</a>: jeder Wandpunkt hat eine Vorschubrichtung, die Dicke wächst geometrisch. Neu ist die <b>Lagenzahl je Punkt</b>. Sie ist die kleinste aus drei Grenzen: die oberste Lage erreicht die Weite der Wanddreiecke; bis zur nächsten fremden Wand bleibt Platz; und jede Zelle ist gültig. Benachbarte Punkte unterscheiden sich um höchstens eine Lage. Wo eine Lage endet, laufen die Prismen als Pyramiden oder Tetraeder aus – die erste Höhe an der Wand bleibt überall, was sie sein soll. Ein gemeinsamer Kürzungsfaktor hätte sie mit verändert.</p>
+<p>Die Wandlagen entstehen wie beim <a href="netz.html#raum">hybriden Netz mit Tetraederkern</a>: jeder Wandpunkt hat eine Vorschubrichtung, die Dicke wächst geometrisch. Neu ist die <b>Lagenzahl je Punkt</b>. Sie ist die kleinste aus drei Grenzen: die oberste Lage erreicht die Weite der Wanddreiecke; bis zur nächsten fremden Wand bleibt Platz; und jede Zelle ist gültig. Längs einer Wandkante enden höchstens drei Lagen, und nur, wo die Rampe flach genug ist. Wo eine Lage endet, laufen die Prismen als Pyramiden oder Tetraeder aus – die erste Höhe an der Wand bleibt überall, was sie sein soll. Ein gemeinsamer Kürzungsfaktor hätte sie mit verändert.</p>
 <p>Die Deckfläche der Lagen und die Ränder ohne Lagen bilden eine geschlossene Oberfläche, und die schneidet den Octree. Die Ränder ohne Lagen müssen dafür ausweichen: ihre Punkte folgen der Verschiebung an der Wand nach der Laplace-Gleichung, zuerst längs der Kanten, dann in der Fläche; Eckpunkte bleiben fest.</p>
+
+<h2 id="voronoi">Voronoi-Kern auf Säulen</h2>
+<p>Würfel, die an einer Oberfläche geschnitten werden, hinterlassen am Schnitt immer schiefe Stücke. Der Grund liegt im Verfahren: das Gitter weiß nichts von der Oberfläche. Der dritte Kern dreht das um. Zuerst werden <b>Punkte</b> gesetzt, passend zur Oberfläche; die Zellen folgen aus ihnen. Zu jedem Punkt <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">x</mi></mrow><mrow><mi>i</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\mathbf x_i</annotation></semantics></math> gehört, was ihm am nächsten liegt:</p>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mrow><mi mathvariant="normal">Ω</mi></mrow><mrow><mi>i</mi></mrow></msub><mo>=</mo><mo stretchy="false">{</mo><mi mathvariant="normal">x</mi><mo>∈</mo><mi mathvariant="normal">Ω</mi><mspace width="0.2778em"/><mo>:</mo><mspace width="0.2778em"/><mo>|</mo><mi mathvariant="normal">x</mi><mo>−</mo><msub><mrow><mi mathvariant="normal">x</mi></mrow><mrow><mi>i</mi></mrow></msub><mo>|</mo><mo>≤</mo><mo>|</mo><mi mathvariant="normal">x</mi><mo>−</mo><msub><mrow><mi mathvariant="normal">x</mi></mrow><mrow><mi>j</mi></mrow></msub><mo>|</mo><mspace width="0.2778em"/><mspace width="0.2778em"/><mo>∀</mo><mi>j</mi><mo>≠</mo><mi>i</mi><mo stretchy="false">}</mo><mo>.</mo></mrow><annotation encoding="application/x-tex">\Omega_i = \{\mathbf x\in\Omega \;:\; |\mathbf x-\mathbf x_i| \le |\mathbf x-\mathbf x_j| \;\;\forall j\ne i\}.</annotation></semantics></math>
+<p>Die Fläche zwischen zwei Zellen liegt auf der Mittelebene ihrer Punkte, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><msub><mrow><mi mathvariant="normal">x</mi></mrow><mrow><mi>j</mi></mrow></msub><mo>−</mo><msub><mrow><mi mathvariant="normal">x</mi></mrow><mrow><mi>i</mi></mrow></msub><mo stretchy="false">)</mo><mo>⋅</mo><mo stretchy="false">(</mo><mi mathvariant="normal">x</mi><mo>−</mo><mstyle displaystyle="false"><mfrac><mrow><mn>1</mn></mrow><mrow><mn>2</mn></mrow></mfrac></mstyle><mo stretchy="false">(</mo><msub><mrow><mi mathvariant="normal">x</mi></mrow><mrow><mi>i</mi></mrow></msub><mo>+</mo><msub><mrow><mi mathvariant="normal">x</mi></mrow><mrow><mi>j</mi></mrow></msub><mo stretchy="false">)</mo><mo stretchy="false">)</mo><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">(\mathbf x_j-\mathbf x_i)\cdot\bigl(\mathbf x-\tfrac12(\mathbf x_i+\mathbf x_j)\bigr)=0</annotation></semantics></math>. Sie steht also <b>von selbst senkrecht</b> auf der Verbindung und halbiert sie – genau die beiden Eigenschaften, die ein Finite-Volumen-Verfahren von einer Fläche verlangt. Der Löser misst allerdings zwischen den Schwerpunkten der Zellen, nicht zwischen den Punkten; je gleichmäßiger die Punkte liegen, desto näher rücken beide zusammen. Wahlweise verschieben einige Schritte nach Lloyd (<a href="referenzen.html#R408">R408</a>, nicht am Original geprüft) jeden Punkt in den Schwerpunkt seiner Zelle.</p>
+<p>Verschnitten werden die Zellen mit der Oberfläche nach dem Gedanken von Yan und anderen (<a href="referenzen.html#R406">R406</a>): für jedes Dreieck die Zellen, die es berühren, dann das Innere aus der Nachbarschaft. Die Ausführung ist eine eigene Fassung und zählt wie beim Octree: jeder Knoten ist durch die Ebenen und Kanten bestimmt, aus denen er entsteht, und wird nur einmal angelegt.</p>
+<p><b>Die Punkte.</b> Die erste Reihe steht im Abstand von 0,42 Weiten vor der Oberfläche, der Rest folgt der Streuung nach Bridson (<a href="referenzen.html#R407">R407</a>): neue Punkte werden um vorhandene herum vorgeschlagen und angenommen, wenn sie überall mindestens 0,8 Weiten Abstand halten. Die Weite wächst von der Oberfläche aus, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><mo stretchy="false">(</mo><mi mathvariant="normal">x</mi><mo stretchy="false">)</mo><mo>=</mo><mspace width="0.1667em"/><mi>min</mi><mo>⁡</mo><mo stretchy="false">(</mo><msub><mrow><mi>h</mi></mrow><mrow><mtext>Wand</mtext></mrow></msub><mo>+</mo><mi>z</mi><mspace width="0.1667em"/><mi>d</mi><mo>,</mo><mspace width="0.2778em"/><msub><mrow><mi>h</mi></mrow><mrow><mtext>grob</mtext></mrow></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">h(\mathbf x)=\min(h_{\text{Wand}}+z\,d,\;h_{\text{grob}})</annotation></semantics></math> mit dem Abstand <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math> und dem Zuwachs <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi></mrow><annotation encoding="application/x-tex">z</annotation></semantics></math>.</p>
+
+<figure>
+<svg viewBox="0 0 600 306" width="600" height="306" role="img" aria-label="Schnitt durch ein Netz mit Voronoi-Kern: über der Wand dünne Lagen in Säulen, darüber Vielecke um je einen Punkt. Eine Säule steht grau genau unter ihrer Kernzelle; die Verbindung zweier Punkte steht senkrecht auf der Fläche dazwischen.">
+<rect x="0" y="0" width="600" height="306" fill="#e8f0f6"/>
+  <polygon points="20.0,196.0 26.9,196.0 26.9,165.9 20.0,161.3" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <rect x="20.0" y="257.0" width="6.9" height="5.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="20.0" y="250.0" width="6.9" height="7.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="20.0" y="240.0" width="6.9" height="10.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="20.0" y="226.0" width="6.9" height="14.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="20.0" y="196.0" width="6.9" height="30.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <polygon points="26.9,196.0 73.8,196.0 73.8,160.2 48.6,151.1 26.9,165.9" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <rect x="26.9" y="257.0" width="46.9" height="5.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="26.9" y="250.0" width="46.9" height="7.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="26.9" y="240.0" width="46.9" height="10.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="26.9" y="226.0" width="46.9" height="14.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="26.9" y="196.0" width="46.9" height="30.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <circle cx="52.0" cy="176.0" r="2.2" fill="#9a6400"/>
+  <polygon points="73.8,196.0 117.5,196.0 117.5,165.5 94.3,146.2 73.8,160.2" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <rect x="73.8" y="257.0" width="43.7" height="5.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="73.8" y="250.0" width="43.7" height="7.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="73.8" y="240.0" width="43.7" height="10.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="73.8" y="226.0" width="43.7" height="14.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="73.8" y="196.0" width="43.7" height="30.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <circle cx="95.6" cy="176.0" r="2.2" fill="#9a6400"/>
+  <polygon points="117.5,196.0 163.3,196.0 163.3,160.8 148.5,151.3 117.5,165.5" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <rect x="117.5" y="257.0" width="45.8" height="5.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="117.5" y="250.0" width="45.8" height="7.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="117.5" y="240.0" width="45.8" height="10.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="117.5" y="226.0" width="45.8" height="14.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="117.5" y="196.0" width="45.8" height="30.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <circle cx="139.4" cy="176.0" r="2.2" fill="#9a6400"/>
+  <polygon points="163.3,196.0 206.0,196.0 206.0,156.0 195.9,145.6 163.3,160.8" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <rect x="163.3" y="257.0" width="42.7" height="5.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="163.3" y="250.0" width="42.7" height="7.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="163.3" y="240.0" width="42.7" height="10.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="163.3" y="226.0" width="42.7" height="14.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="163.3" y="196.0" width="42.7" height="30.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <circle cx="187.2" cy="176.0" r="2.2" fill="#9a6400"/>
+  <polygon points="206.0,196.0 250.4,196.0 250.4,159.0 249.8,158.0 206.0,156.0" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <rect x="206.0" y="257.0" width="44.5" height="5.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="206.0" y="250.0" width="44.5" height="7.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="206.0" y="240.0" width="44.5" height="10.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="206.0" y="226.0" width="44.5" height="14.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="206.0" y="196.0" width="44.5" height="30.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <circle cx="224.7" cy="176.0" r="2.2" fill="#9a6400"/>
+  <polygon points="250.4,196.0 294.0,196.0 294.0,158.5 250.4,159.0" fill="#c9d1dc" stroke="#1f5f8b" stroke-width="1.2"/>
+  <rect x="250.4" y="257.0" width="43.5" height="5.0" fill="#c9d1dc" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="250.4" y="250.0" width="43.5" height="7.0" fill="#c9d1dc" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="250.4" y="240.0" width="43.5" height="10.0" fill="#c9d1dc" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="250.4" y="226.0" width="43.5" height="14.0" fill="#c9d1dc" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="250.4" y="196.0" width="43.5" height="30.0" fill="#c9d1dc" stroke="#1f5f8b" stroke-width="0.8"/>
+  <circle cx="276.1" cy="176.0" r="2.2" fill="#9a6400"/>
+  <polygon points="294.0,196.0 339.2,196.0 339.2,161.6 304.0,148.0 294.0,158.5" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <rect x="294.0" y="257.0" width="45.2" height="5.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="294.0" y="250.0" width="45.2" height="7.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="294.0" y="240.0" width="45.2" height="10.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="294.0" y="226.0" width="45.2" height="14.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="294.0" y="196.0" width="45.2" height="30.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <circle cx="311.8" cy="176.0" r="2.2" fill="#9a6400"/>
+  <polygon points="339.2,196.0 388.4,196.0 388.4,164.8 350.2,152.0 339.2,161.6" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <rect x="339.2" y="257.0" width="49.1" height="5.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="339.2" y="250.0" width="49.1" height="7.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="339.2" y="240.0" width="49.1" height="10.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="339.2" y="226.0" width="49.1" height="14.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="339.2" y="196.0" width="49.1" height="30.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <circle cx="366.6" cy="176.0" r="2.2" fill="#9a6400"/>
+  <polygon points="388.4,196.0 427.0,196.0 427.0,161.7 404.1,149.5 388.4,164.8" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <rect x="388.4" y="257.0" width="38.6" height="5.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="388.4" y="250.0" width="38.6" height="7.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="388.4" y="240.0" width="38.6" height="10.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="388.4" y="226.0" width="38.6" height="14.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="388.4" y="196.0" width="38.6" height="30.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <circle cx="410.1" cy="176.0" r="2.2" fill="#9a6400"/>
+  <polygon points="427.0,196.0 471.0,196.0 471.0,162.1 456.1,150.2 427.0,161.7" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <rect x="427.0" y="257.0" width="44.0" height="5.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="427.0" y="250.0" width="44.0" height="7.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="427.0" y="240.0" width="44.0" height="10.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="427.0" y="226.0" width="44.0" height="14.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="427.0" y="196.0" width="44.0" height="30.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <circle cx="443.9" cy="176.0" r="2.2" fill="#9a6400"/>
+  <polygon points="471.0,196.0 516.6,196.0 516.6,150.7 510.0,144.6 471.0,162.1" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <rect x="471.0" y="257.0" width="45.7" height="5.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="471.0" y="250.0" width="45.7" height="7.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="471.0" y="240.0" width="45.7" height="10.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="471.0" y="226.0" width="45.7" height="14.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="471.0" y="196.0" width="45.7" height="30.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <circle cx="498.1" cy="176.0" r="2.2" fill="#9a6400"/>
+  <polygon points="516.6,196.0 556.9,196.0 556.9,155.3 516.6,150.7" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <rect x="516.6" y="257.0" width="40.2" height="5.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="516.6" y="250.0" width="40.2" height="7.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="516.6" y="240.0" width="40.2" height="10.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="516.6" y="226.0" width="40.2" height="14.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="516.6" y="196.0" width="40.2" height="30.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <circle cx="535.2" cy="176.0" r="2.2" fill="#9a6400"/>
+  <polygon points="556.9,196.0 580.0,196.0 580.0,152.6 565.8,147.9 556.9,155.3" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <rect x="556.9" y="257.0" width="23.1" height="5.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="556.9" y="250.0" width="23.1" height="7.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="556.9" y="240.0" width="23.1" height="10.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="556.9" y="226.0" width="23.1" height="14.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <rect x="556.9" y="196.0" width="23.1" height="30.0" fill="#e8f0f6" stroke="#1f5f8b" stroke-width="0.8"/>
+  <polygon points="20.0,114.6 20.0,161.3 26.9,165.9 48.6,151.1 44.9,120.0" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="26.7" cy="138.9" r="2.2" fill="#9a6400"/>
+  <polygon points="44.9,120.0 48.6,151.1 73.8,160.2 94.3,146.2 98.0,119.8 71.9,98.6" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="67.1" cy="134.1" r="2.2" fill="#9a6400"/>
+  <polygon points="98.0,119.8 94.3,146.2 117.5,165.5 148.5,151.3 139.7,110.8 134.7,107.9" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="123.8" cy="142.1" r="2.2" fill="#9a6400"/>
+  <polygon points="139.7,110.8 148.5,151.3 163.3,160.8 195.9,145.6 197.8,124.0 182.4,104.1" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="167.1" cy="132.7" r="2.2" fill="#9a6400"/>
+  <polygon points="197.8,124.0 195.9,145.6 206.0,156.0 249.8,158.0 253.2,111.2 249.5,108.1" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="226.5" cy="137.8" r="2.2" fill="#9a6400"/>
+  <polygon points="253.2,111.2 249.8,158.0 250.4,159.0 294.0,158.5 304.0,148.0 297.7,110.8" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="275.7" cy="141.4" r="2.2" fill="#9a6400"/>
+  <polygon points="297.7,110.8 304.0,148.0 339.2,161.6 350.2,152.0 358.9,109.7 305.8,102.4" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="328.5" cy="132.5" r="2.2" fill="#9a6400"/>
+  <polygon points="358.9,109.7 350.2,152.0 388.4,164.8 404.1,149.5 402.8,126.5 367.0,104.4" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="377.8" cy="142.8" r="2.2" fill="#9a6400"/>
+  <polygon points="402.8,126.5 404.1,149.5 427.0,161.7 456.1,150.2 452.0,121.4 436.6,107.9" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="429.5" cy="139.7" r="2.2" fill="#9a6400"/>
+  <polygon points="452.0,121.4 456.1,150.2 471.0,162.1 510.0,144.6 509.0,116.3 501.0,105.8" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="478.6" cy="132.7" r="2.2" fill="#9a6400"/>
+  <polygon points="509.0,116.3 510.0,144.6 516.6,150.7 556.9,155.3 565.8,147.9 568.0,107.8 565.5,105.2" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="540.4" cy="130.3" r="2.2" fill="#9a6400"/>
+  <polygon points="580.0,152.6 580.0,107.4 568.0,107.8 565.8,147.9" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <polygon points="26.4,53.6 20.0,59.7 20.0,114.6 44.9,120.0 71.9,98.6 68.0,67.0" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="36.3" cy="95.3" r="2.2" fill="#9a6400"/>
+  <polygon points="101.6,41.2 68.0,67.0 71.9,98.6 98.0,119.8 134.7,107.9 130.9,67.7" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="105.7" cy="86.6" r="2.2" fill="#9a6400"/>
+  <polygon points="130.9,67.7 134.7,107.9 139.7,110.8 182.4,104.1 193.5,63.0 179.1,53.5" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="159.2" cy="81.6" r="2.2" fill="#9a6400"/>
+  <polygon points="193.5,63.0 182.4,104.1 197.8,124.0 249.5,108.1 235.4,53.3" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="213.8" cy="96.4" r="2.2" fill="#9a6400"/>
+  <polygon points="244.4,40.9 235.4,53.3 249.5,108.1 253.2,111.2 297.7,110.8 305.8,102.4 305.1,59.7" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="275.1" cy="80.6" r="2.2" fill="#9a6400"/>
+  <polygon points="311.8,54.3 305.1,59.7 305.8,102.4 358.9,109.7 367.0,104.4 375.7,68.6" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="335.8" cy="79.6" r="2.2" fill="#9a6400"/>
+  <polygon points="379.5,64.4 375.7,68.6 367.0,104.4 402.8,126.5 436.6,107.9 436.7,71.7" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="406.1" cy="96.8" r="2.2" fill="#9a6400"/>
+  <polygon points="459.1,50.5 436.7,71.7 436.6,107.9 452.0,121.4 501.0,105.8 498.5,75.9" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="467.2" cy="96.8" r="2.2" fill="#9a6400"/>
+  <polygon points="498.5,75.9 501.0,105.8 509.0,116.3 565.5,105.2 557.3,60.3 544.2,51.5" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="532.8" cy="91.5" r="2.2" fill="#9a6400"/>
+  <polygon points="580.0,107.4 580.0,54.3 557.3,60.3 565.5,105.2 568.0,107.8" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <polygon points="20.5,27.0 20.0,27.0 20.0,59.7 26.4,53.6" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <polygon points="104.0,27.0 20.5,27.0 26.4,53.6 68.0,67.0 101.6,41.2" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <polygon points="170.3,27.0 104.0,27.0 101.6,41.2 130.9,67.7 179.1,53.5" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="147.2" cy="40.7" r="2.2" fill="#9a6400"/>
+  <polygon points="244.6,27.0 170.3,27.0 179.1,53.5 193.5,63.0 235.4,53.3 244.4,40.9" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <polygon points="320.3,27.0 244.6,27.0 244.4,40.9 305.1,59.7 311.8,54.3" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <polygon points="378.5,27.0 320.3,27.0 311.8,54.3 375.7,68.6 379.5,64.4" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="344.3" cy="41.6" r="2.2" fill="#9a6400"/>
+  <polygon points="458.8,27.0 378.5,27.0 379.5,64.4 436.7,71.7 459.1,50.5" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="413.4" cy="39.8" r="2.2" fill="#9a6400"/>
+  <polygon points="539.8,27.0 458.8,27.0 459.1,50.5 498.5,75.9 544.2,51.5" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <circle cx="504.6" cy="38.6" r="2.2" fill="#9a6400"/>
+  <polygon points="580.0,54.3 580.0,27.0 539.8,27.0 544.2,51.5 557.3,60.3" fill="#ffffff" stroke="#1f5f8b" stroke-width="1.2"/>
+  <line x1="406.1" y1="96.8" x2="429.5" y2="139.7" stroke="#9a6400" stroke-width="2"/>
+  <path d="M421.2 124.4 L415.0 127.7 L411.7 121.6" fill="none" stroke="#9a6400" stroke-width="1.2"/>
+<line x1="20" y1="262" x2="580" y2="262" stroke="#9a6400" stroke-width="3"/>
+<text x="20" y="290" font-size="13" fill="#5b6475">Wand</text>
+</svg>
+<figcaption>Säulen und Kern. Der Fußabdruck jeder Kernzelle wird durch alle Lagen bis zur Wand fortgesetzt (grau: eine Säule mit ihrer Kernzelle). Im Kern steht jede Fläche senkrecht auf der Verbindung ihrer Punkte (orange).</figcaption>
+</figure>
+
+<p><b>Säulen statt Prismen.</b> Der Fußabdruck einer Kernzelle auf der obersten Lage ist ein Vieleck. Dieses Vieleck wird durch alle Lagen nach unten bis zur Wand fortgesetzt. Jede Wandzelle steht damit genau unter ihrer Kernzelle, und es gibt nur eine Säule je Punkt der Wandfläche statt einer je Dreieck: rund halb so viele Wandzellen. Einige Regeln halten die Säulen gutartig:</p>
+<ul>
+  <li>Eine Säule mit winzigem Fußabdruck geht im Nachbarn mit der längsten gemeinsamen Kante auf.</li>
+  <li>Keine Säule greift über eine scharfe Kante der Wand. Ein Knick nur der Deckfläche trennt dagegen nicht.</li>
+  <li>Endet eine Lage mitten in einer Säule, bleibt ihr Rest nur dann eine eigene Zelle, wenn er im Mittel mindestens halb so dick ist wie die volle Lage; sonst gehört er zur Zelle darunter. Zerfällt er in zwei Stücke, zählt jedes für sich.</li>
+  <li>Längs einer Wandkante dürfen bis zu drei Lagen enden. Mit nur einer kam die Lagenzahl vom engen Kopfspalt aus zu langsam zurück, und die Lagen endeten auf dem größten Teil der Schaufel zu früh.</li>
+  <li>An Kanten mit kleinem Radius fächern dicke Lagen auf. Dort hört der Stapel auf, sobald eine Wandkante über die Lagen hinweg auf das Doppelte gewachsen ist.</li>
+</ul>
+<p><b>Scharfe Kanten.</b> An der Kante einer Platte oder einer Schaufelspitze darf keine Zelle um die Kante herumgreifen. Vor jede Kante, an der die Oberfläche um mehr als 40° in den Raum ragt, kommt deshalb eine eigene Reihe von Punkten auf der Winkelhalbierenden, gleichmäßig längs der Kante; Kugeln um diese Punkte halten andere fern. Schützende Kugeln verwendet auch VoroCrust (<a href="referenzen.html#R409">R409</a>, nicht gelesen); die Ausführung hier ist eine eigene.</p>
+<p><b>Enge Spalte.</b> Zwischen zwei gegenüberliegenden Wänden darf die Weite nicht größer sein als der Spalt. Seine Höhe ist der Durchmesser der größten leeren Kugel, die ein Dreieck von innen berührt; gefunden wird sie, indem eine große Kugel schrumpft, bis kein anderer Punkt mehr darin liegt (nach Ma, Bae und Choi, <a href="referenzen.html#R410">R410</a>, nicht am Original geprüft). Sie zählt nur, wenn die Normalen beider Berührpunkte um mindestens 150° gegeneinander stehen – ein Keil ist kein Spalt.</p>
+<p id="heilung"><b>Heilung.</b> Zuletzt, für den Octree- wie für den Voronoi-Kern, werden die wenigen übrigen schlechten Stellen gesucht: Flächen über 85°, Mitten auf der falschen Seite einer Fläche, Volumensprünge über 100. An jeder solchen Stelle wird durchgerechnet, was das Zusammenlegen einer der beiden Zellen mit jedem ihrer Nachbarn ergäbe – mit denselben Formeln für Mitte und Volumen wie im fertigen Netz und einschließlich der Nachbarn, deren Flächen sich dabei verändern. Genommen wird die beste Wahl, wenn die Summe der Mängel sinkt; deshalb endet das Verfahren von selbst. Ausgeschlossen ist jede Wahl, nach der eine Zelle auf vier Flächen schrumpft, die nicht vier Dreiecke sind: ein Körper aus vier Flächen ist nur als Tetraeder ein Vielflach. Eine einzige solche Zelle unter 236 000 an der Hinterkante einer Schaufel genügte, um die Rechnung anzuhalten – ihr Druck fiel in neun Schritten auf 3 %. Rauminhalt geht nicht verloren, und ein Netz ohne Mangel bleibt unverändert.</p>
+<p><b>Periodische Ränder.</b> Beide Seiten haben danach verschiedene Teilungen aus Vielecken. Gekoppelt werden sie über die Schnitte ihrer Flächen; bei gedrehten Paaren wird dafür jede Fläche vorzeichenrichtig in Dreiecke zerlegt, was für jedes einfache Vieleck genau ist, und der Ort jedes Teilstücks liegt auf der Ebene der eigenen Fläche. Splitter unter einem Millionstel der mittleren Fläche dürfen dabei ohne vollständige Deckung bleiben: an ihnen ist der Schnitt nur noch Rundung.</p>
 
 <h2 id="ueberlappend">Überlappende Netze</h2>
 <p>Der Ablauf folgt Benek, Donegan und Suhs (<a href="referenzen.html#R404">R404</a>, Abschnitt 2.1): Verbindungen der Netze festlegen, Löcher schneiden, Punkte in Löchern finden, Spenderzellen suchen, Gewichte rechnen. Der ausführliche Bericht der Autoren zur Lochsuche lag nicht vor; sie ist hier eigenständig gebaut.</p>
@@ -414,6 +599,7 @@ math[display="block"]{margin:10px 0}
 <ul>
   <li><code>-netzoctree:GROB[,FLAECHE[,STUFEN[,DICKE[,KLEIN]]]]</code> – Octree mit Schnittzellen im Gebiet des Netzes;</li>
   <li><code>-netzhybrid:LAGEN,H1,Q</code> mit <code>-netzhybridkern:octree</code> – Prismenlagen mit Octree-Kern;</li>
+  <li><code>-netzhybridkern:voronoi[,GROB[,ZUWACHS[,SCHRITTE[,SPRUNG]]]]</code> – Säulen mit Voronoi-Kern; <code>LAGEN</code> 0 führt die Lagen bis zur Kernweite;</li>
   <li><code>-ueberlappnetz:DATEI,VORSATZ,RAND[;…]</code> mit <code>-ueberlappverfahren:chimera|schnitt</code>, <code>-ueberlappbreite:</code>, <code>-ueberlappart:zelle|linear|trilinear</code>, <code>-ueberlappbegrenzt:</code> und <code>-ueberlappausgleich:nein|masse|alles</code>.</li>
 </ul>
 
@@ -421,15 +607,18 @@ math[display="block"]{margin:10px 0}
 <ul>
   <li>Die Oberfläche muss geschlossen, nach außen gerichtet und frei von Selbstdurchdringung sein.</li>
   <li>An Stufensprüngen und Schnitten springt das Volumen zwischen Nachbarn stärker als in einem strukturierten Netz; für Stöße und dünne Scherschichten im Kern ist die Blockaufteilung genauer.</li>
+  <li>Die Wanddreiecke der hybriden Netze sind in beiden Richtungen gleich fein. An langen, wenig gekrümmten Flächen braucht ein Blocknetz mit gestreckten Zellen bei gleicher erster Höhe weniger davon.</li>
+  <li>Die beiden periodischen Seiten eines hybriden Netzes sind verschieden geteilt; gekoppelt wird über die Schnitte ihrer Flächen.</li>
+  <li>Wo Lagen enden, springt das Volumen zwischen Nachbarn stärker als im übrigen Netz, und an Kanten mit sehr kleinem Radius weicht die erste Höhe einzelner Wandflächen vom Ziel ab.</li>
   <li>Die Überlappung ist fest: Bauteile bewegen sich während der Rechnung nicht gegeneinander.</li>
   <li>Eine Fläche, zu der sich im anderen Netz keine Spenderzelle findet, bricht mit Ort und Hinweis ab, statt mit einem Ersatzwert weiterzurechnen.</li>
 </ul>
 
 <h2 id="quellen">Quellen</h2>
-<p><a href="referenzen.html#R404">R404</a> (überlappende Netze) und <a href="referenzen.html#R405">R405</a> (Octree über einer Dreiecksoberfläche); vollständige Angaben in den <a href="referenzen.html">Referenzen</a>.</p>
+<p><a href="referenzen.html#R404">R404</a> (überlappende Netze), <a href="referenzen.html#R405">R405</a> (Octree über einer Dreiecksoberfläche), <a href="referenzen.html#R406">R406</a> (Voronoi-Zellen mit einer Oberfläche verschneiden), <a href="referenzen.html#R407">R407</a> (Streuung der Punkte), <a href="referenzen.html#R408">R408</a> (Schwerpunktschritte), <a href="referenzen.html#R409">R409</a> (schützende Kugeln) und <a href="referenzen.html#R410">R410</a> (größte leere Kugel); vollständige Angaben in den <a href="referenzen.html">Referenzen</a>.</p>
 
 <footer>
-envisionz-framework-cfd · Hintergrund zu <a href="index.html#netz">Netz und Geometrie</a> · siehe auch <a href="netz.html">Netz und Geometrie – Hintergrund</a> · Proben: <code>Octreenetzprobe</code>, <code>Hybridoctreeprobe</code>, <code>Ueberlappungprobe</code>, <code>Bauteilschnittprobe</code>
+envisionz-framework-cfd · Hintergrund zu <a href="index.html#netz">Netz und Geometrie</a> · siehe auch <a href="netz.html">Netz und Geometrie – Hintergrund</a> · Proben: <code>Octreenetzprobe</code>, <code>Hybridoctreeprobe</code>, <code>Hybridvoronoiprobe</code>, <code>Kantensaatprobe</code>, <code>Zellheilungprobe</code>, <code>Drehvieleckprobe</code>, <code>Ueberlappungprobe</code>, <code>Bauteilschnittprobe</code>
 </footer>
 </div>
 </main>
