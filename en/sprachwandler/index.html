@@ -227,6 +227,10 @@ math[display="block"]{margin:10px 0}
 <div class="rubriken">
 <a class="rubrik" href="#zweck">Purpose</a>
 <a class="rubrik" href="#stufen">The stages</a>
+<a class="rubrik" href="#schnell">Two interpreters</a>
+<a class="rubrik" href="#ziele">C, Python and Fortran as targets</a>
+<a class="rubrik" href="#altcode">Fortran 90 in old code</a>
+<a class="rubrik" href="#fremd">C, Pascal and Python as sources</a>
 <a class="rubrik" href="#tor">Running only behind the gate</a>
 <a class="rubrik" href="#regeln">Where the standard leaves room</a>
 <a class="rubrik" href="#pruefung">How it is tested</a>
@@ -322,12 +326,13 @@ math[display="block"]{margin:10px 0}
 <header class="titel">
   <div class="modul">envisionz-framework-sprachwandler</div>
   <h1>Translating programs between languages</h1>
-  <p class="unter">Overview, as of 24 Dec 2026. The language converter reads Fortran 77, turns it into a fully typed intermediate language and writes Java from it that needs nothing but the JDK. An own interpreter runs the intermediate language; it is the measure against which the generated Java is verified. No third-party library, built on the <a href="../grammatik/index.html">grammar core</a>.</p>
+  <p class="unter">Overview, as of 27 Dec 2026. The language converter reads Fortran, VBA macros and a subset each of C, Pascal and Python, turns them into an intermediate language and writes Java from it that needs nothing but the JDK; Fortran programs can also be written as C, Python and cleaned-up Fortran. An own interpreter runs the intermediate language; it is the measure against which the generated Java is verified. No third-party library, built on the <a href="../grammatik/index.html">grammar core</a>.</p>
 </header>
 
 <div class="zahlen">
-  <div class="zahl"><b>4</b><span>stages: reader, intermediate language, interpreter, Java writer</span></div>
-  <div class="zahl"><b>25,047</b><span>statements in the large test case, without a message</span></div>
+  <div class="zahl"><b>5</b><span>source languages: Fortran, VBA, C, Pascal, Python</span></div>
+  <div class="zahl"><b>4</b><span>target languages for Fortran: Java, C, Python, Fortran</span></div>
+  <div class="zahl"><b>103,100</b><span>statements in the largest test case, without a message</span></div>
   <div class="zahl"><b>bit-identical</b><span>interpreter, generated Java and reference compiler</span></div>
   <div class="zahl"><b>0</b><span>dependencies of the generated Java besides the JDK</span></div>
 </div>
@@ -382,6 +387,30 @@ math[display="block"]{margin:10px 0}
 </div>
 </div>
 
+<h2 id="schnell">Two interpreters</h2>
+<p>The simple interpreter walks the tree node by node; it is the measure. The fast one binds every unit at its first call: type, memory location and jump target are then fixed. It generates no code and runs without a JDK. On the flow solver of 191 files it takes 3 instead of 30 seconds, as long as the generated Java. A test compares both down to every byte of memory.</p>
+
+<h2 id="ziele">C, Python and Fortran as targets</h2>
+<ul>
+  <li><b>C</b> following the 1999 standard, one file per program unit, with the runtime as source. It computes with the mathematics library of the compiler used; the last digits may therefore differ.</li>
+  <li><b>Python</b> from 3.8, using the standard library only. Meant for looking things up and checking, not for long computations.</li>
+  <li><b>Fortran</b> in fixed form, cleaned up: everything declared, every implicit conversion written out, loops and branches as blocks.</li>
+  <li><b>Back from Java:</b> Java that was made here from Fortran can be read again. Written once more it gives the same text character by character; this shows that the whole program is still in the Java.</li>
+</ul>
+
+<h2 id="altcode">Fortran 90 in old code</h2>
+<p>Grown programs mix fixed form with newer elements. The reader accepts those that occur in the largest test case: preprocessor, free form, modules with <code>USE</code>, <code>ALLOCATE</code> and <code>DEALLOCATE</code>, array sections and arithmetic on whole arrays, <code>SELECT CASE</code>. On request REAL without a length has 8 bytes. This test case is an open-source flow solver of 332 files. Interpreter and Java agree there in every file. With the mathematics library of the reference compiler, C, Java and the fast interpreter are bit-identical to it; with the built-in, correctly rounded one some files differ in the last digits.</p>
+<p>The Java writer splits very large program units into partial methods, because Java limits the size of a method.</p>
+
+<h2 id="fremd">C, Pascal and Python as sources</h2>
+<p class="einl">A subset each, for computing programs without files and without input. The target is Java.</p>
+<ul>
+  <li><b>C:</b> arithmetic and types as in the widespread compiler, preprocessor with macros, arrays, structures, <code>printf</code>. Pointers as an array, as a reference to a value and as a string; pointer arithmetic and function pointers are reported.</li>
+  <li><b>Pascal:</b> records, arrays with their own bounds, nested procedures, always with range and overflow checks. Pointers, set variables, files and units are reported.</li>
+  <li><b>Python:</b> integers of any size, lists, tuples, dictionaries, sets, comprehensions, format specifications. Classes, <code>try</code>, <code>with</code>, generator functions and modules other than <code>math</code> are reported.</li>
+</ul>
+<p>What is outside the subset is named in a message with its line. The rest of the program is translated all the same and aborts only when it reaches that point.</p>
+
 <h2 id="tor">Running only behind the gate</h2>
 <p>Running is an option: without an explicit switch nothing runs. If it does, a gate decides what the program may do outside. Files only in the released folder – no absolute path, no drive, no <code>..</code>, no device names, not through links –, plus limits on the number of statements, on memory (checked before allocating) and on output. Processes, network and foreign libraries do not exist in the intermediate language at all. A breach of the gate aborts and cannot be caught inside the program.</p>
 
@@ -401,6 +430,10 @@ math[display="block"]{margin:10px 0}
   <tr><td>Intermediate language and interpreter</td><td>types, precedence, trip count, jumps, memory, strings, the gate</td></tr>
   <tr><td>Runtime</td><td>FORMAT, number images, lists, files, IOSTAT; mathematics against an independent computation with 60 digits</td></tr>
   <tr><td>Java writer</td><td>the same programs in the interpreter and as Java, output and files equal</td></tr>
+  <tr><td>C, Python and Fortran as targets</td><td>Fortran by reading it back; C and Python in measuring runs with their own tools</td></tr>
+  <tr><td>C and Python as sources</td><td>outputs measured with a C compiler and with Python; messages by hand</td></tr>
+  <tr><td>Pascal as a source</td><td>outputs by hand from the rules of the language; no Pascal compiler was available</td></tr>
+  <tr><td>Hostile input</td><td>corrupted sources and programs without end: no crash, a clean error, the same in both ways</td></tr>
 </table>
 
 <h2 id="vba">Macros in workbooks</h2>
@@ -419,7 +452,9 @@ math[display="block"]{margin:10px 0}
   <li><b>Two kinds:</b> <i>with workbook</i>, the program reads the workbook at start (values, formulas, names) and computes formulas with its own formula engine, which also goes along as source; <i>frozen</i>, it carries the values and formulas of the workbook inside and needs no file any more. In both cases the workbook is never written.</li>
   <li><b>Same limits:</b> the same gate as in the interpreter. Blocked calls, files without permission and external references abort; limits on statements, memory and call depth apply alike.</li>
   <li><b>Verifying:</b> the interpreter and the Java compiled in memory run the same macro on the same image of the workbook; output, errors and every cell of the workbook afterwards are compared.</li>
+  <li><b>Report:</b> for every procedure it states whether it is verified, translated but not verified, or not translated, always with the reason. For this the formulas of the workbook are also recomputed and compared with the values stored in the file.</li>
 </ul>
+<p>In addition a test draws random macros from a grammar of valid programs and compares interpreter and Java on them.</p>
 
 <h2 id="stand">Status and limits</h2>
 <ul>
@@ -431,7 +466,7 @@ math[display="block"]{margin:10px 0}
 </ul>
 
 <footer>
-envisionz-framework-sprachwandler · plain JDK · tests <code>envisionz.sprachwandler.fortran.Fortranleseprobe</code> (18 checks), <code>envisionz.sprachwandler.fortran.Zwischenprobe</code> (14), <code>envisionz.sprachwandler.laufzeit.Laufzeitprobe</code> (9) and <code>envisionz.sprachwandler.ziel.Javaschreiberprobe</code> (11), for VBA <code>…vba.Vbaleseprobe</code> (13), <code>…vba.Vbalaufprobe</code> (13), <code>…vba.Mappenformelprobe</code> (7), <code>…vba.Vbabibliotheksprobe</code> (4) and <code>…vba.Makrokartenprobe</code> (8), <code>…ziel.Vbaschreiberprobe</code> (9), <code>…ziel.Klammernamenprobe</code> (7) · 148 mutation tests
+envisionz-framework-sprachwandler · plain JDK · tests <code>envisionz.sprachwandler.fortran.Fortranleseprobe</code> (18 checks), <code>envisionz.sprachwandler.fortran.Zwischenprobe</code> (14), <code>envisionz.sprachwandler.laufzeit.Laufzeitprobe</code> (9) and <code>envisionz.sprachwandler.ziel.Javaschreiberprobe</code> (11), for VBA <code>…vba.Vbaleseprobe</code> (13), <code>…vba.Vbalaufprobe</code> (13), <code>…vba.Mappenformelprobe</code> (7), <code>…vba.Vbabibliotheksprobe</code> (4) and <code>…vba.Makrokartenprobe</code> (8), <code>…ziel.Vbaschreiberprobe</code> (9), <code>…ziel.Klammernamenprobe</code> (7), also <code>…zs.Schnellprobe</code> (5), <code>…ziel.Javaleserprobe</code> (9), <code>…ziel.Fremdschreiberprobe</code> (7), <code>…ziel.Altcodeprobe</code> (8), <code>…ziel.Teilmethodenprobe</code> (6), <code>…fremd.Cleserprobe</code> (7), <code>…fremd.Pascalleserprobe</code> (4), <code>…fremd.Pythonleserprobe</code> (6) and <code>…Feindfremdprobe</code> (8) · 241 mutation tests
 </footer>
 </div>
 </main>

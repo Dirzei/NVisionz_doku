@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fortran to Java on the command line – N-Visionz</title>
+<title>Translating programs on the command line – N-Visionz</title>
 <style>
 :root{
   --bg:#fbfaf7; --fl:#ffffff; --tx:#1d2330; --mu:#5b6475; --li:#e4e1d8; --ak:#1f5f8b; --ak2:#e8f0f6;
@@ -299,6 +299,7 @@ math[display="block"]{margin:10px 0}
 <a class="eintrag aktiv" href="index.html">commandline-sprachwandler</a>
 <div class="rubriken">
 <a class="rubrik" href="#aufruf">Call</a>
+<a class="rubrik" href="#fremd">C, Pascal and Python</a>
 <a class="rubrik" href="#vbajava">VBA to Java</a>
 <a class="rubrik" href="#karte">Map of a VBA macro</a>
 <a class="rubrik" href="#rueckgabe">Return codes</a>
@@ -319,33 +320,42 @@ math[display="block"]{margin:10px 0}
 
 <header class="titel">
   <div class="modul">envisionz-commandline-sprachwandler</div>
-  <h1>Fortran to Java on the command line</h1>
-  <p class="unter">Overview, as of 24 Dec 2026. <code>cmd.sprachwandler.Wandle</code> reads a Fortran 77 program or the macros of a workbook, writes it as Java, verifies the translation and runs it – only when explicitly asked. The work is done by <a href="../sprachwandler/index.html">framework-sprachwandler</a>; the <a href="../app-sprachwandler/index.html">app</a> calls the same class.</p>
+  <h1>Translating programs on the command line</h1>
+  <p class="unter">Overview, as of 27 Dec 2026. <code>cmd.sprachwandler.Wandle</code> reads Fortran, the macros of a workbook or a smaller program in C, Pascal or Python, writes it as Java, verifies the translation and runs it – only when explicitly asked. The work is done by <a href="../sprachwandler/index.html">framework-sprachwandler</a>; the <a href="../app-sprachwandler/index.html">app</a> calls the same class.</p>
 </header>
 
 <div class="zahlen">
   <div class="zahl"><b>4</b><span>tasks: read, write, verify, run</span></div>
   <div class="zahl"><b>7</b><span>return codes</span></div>
-  <div class="zahl"><b>2</b><span>ways to run</span></div>
+  <div class="zahl"><b>4</b><span>target languages for Fortran</span></div>
 </div>
 
 <h2 id="aufruf">Call</h2>
 <pre><code>java cmd.sprachwandler.Wandle -quelle:FILE|FOLDER|LIST.txt [-einbinden:FOLDER;…]
-     [-nur:analyse]                                    read and report only
-     [-aus:FOLDER [-paket:NAME] [-ueberschreiben]]     write Java
+     [-definiere:NAME[=VALUE];…] [-reell8]             preprocessor, REAL with 8 bytes
+     [-nur:analyse|zuordnung]                          read only; which line went where
+     [-ziel:java|c|python|fortran]
+     [-aus:FOLDER [-paket:NAME] [-ueberschreiben]]     write
+     [-bericht[:FILE.md]]                              per program unit, verified or not
      [-belegen [-daten:FOLDER] [-eingabe:FILE]]        compare interpreter and Java
-     [-ausfuehren[:interpreter|java] -ordner:FOLDER [-eingabe:FILE]]
+     [-ausfuehren[:interpreter|bezug|java] -ordner:FOLDER [-eingabe:FILE]]
      [-schritte:N] [-speicher:BYTES]
 java cmd.sprachwandler.Wandle -quelle:WORKBOOK|MODULE.bas|FOLDER [-geschuetzt]
      [-aus:FOLDER [-paket:NAME] [-mappe:lesen|einbetten] [-ueberschreiben]]
-     [-belegen:[MODULE.]MACRO] [-schritte:N]          VBA to Java</code></pre>
+     [-modul:NAME;…] [-nur:liste] [-bericht[:FILE.md]]
+     [-belegen:[MODULE.]MACRO] [-schritte:N]          VBA to Java
+java cmd.sprachwandler.Wandle -quelle:FILE.c|.pas|.py|FOLDER [-aus:FOLDER [-paket:NAME]]
+     [-belegen[:FUNCTION]] [-ausfuehren]              C, Pascal, Python to Java</code></pre>
 <ul>
-  <li><b>The source</b> is a file, a folder (all <code>.f</code>, <code>.for</code>, <code>.f77</code>, <code>.ftn</code>, sorted by name) or a list with one file per line. INCLUDE searches the folders of <code>-einbinden</code> first, then next to the including file.</li>
+  <li><b>The source</b> is a file, a folder (all <code>.f</code>, <code>.for</code>, <code>.f77</code>, <code>.ftn</code>, <code>.f90</code>, <code>.f95</code>, sorted by name), a folder of Java that was made here from Fortran, or a list with one file per line. INCLUDE searches the folders of <code>-einbinden</code> first, then next to the including file.</li>
   <li><b>The package</b> comes from the name of the source: <code>bau_liste.txt</code> becomes <code>fortran.bau_liste</code>. A name starting with a digit or being a Java keyword is adjusted.</li>
   <li><b>No silent overwriting:</b> a target folder with content gives return code 5, unless <code>-ueberschreiben</code> is given.</li>
   <li><b>Verifying</b> writes nothing: interpreter and Java get the files from <code>-daten</code> as copies in memory. It needs a JDK, because the Java is compiled.</li>
-  <li><b>Running</b> reads and writes only in <code>-ordner</code>. The default is the interpreter; <code>-ausfuehren:java</code> compiles the generated Java in memory, runs it on copies and afterwards writes only what the gate accepts.</li>
+  <li><b>Running</b> reads and writes only in <code>-ordner</code>. The default is the fast interpreter, <code>:bezug</code> takes the simple one; <code>-ausfuehren:java</code> compiles the generated Java in memory, runs it on copies and afterwards writes only what the gate accepts.</li>
 </ul>
+
+<h2 id="fremd">C, Pascal and Python</h2>
+<p>A subset of each language, without files and without input; the target is Java. <code>-ausfuehren</code> runs in the interpreter here and needs no folder. <code>-belegen</code> compares the whole program, <code>-belegen:FUNCTION</code> a single function without arguments. A spot outside the subset is named in a message with its line, and the return code is then 3.</p>
 
 <h2 id="vbajava">VBA to Java</h2>
 <p>If the source is a workbook with macros (<code>.xlsm</code>, <code>.xlsb</code>, <code>.xls</code>, <code>.docm</code>, <code>.pptm</code>), a module file (<code>.bas</code>, <code>.cls</code>, <code>.frm</code>) or a folder of them, VBA is translated. The package is then called <code>vba.&lt;name&gt;</code>. With <code>-mappe:lesen</code> (default) the generated program reads the workbook at start, with <code>-mappe:einbetten</code> it carries its values and formulas inside. <code>-belegen:MACRO</code> runs the macro in the interpreter and as compiled Java on the workbook in memory and compares output, errors and all cells; without a workbook it runs on an empty one. For VBA there is no <code>-einbinden</code>, <code>-daten</code>, <code>-eingabe</code> or <code>-ausfuehren</code>: files are blocked.</p>
@@ -385,10 +395,10 @@ belegt: Interpreter und Java gleich (Konsole 2341 Zeichen, 11 Dateien)</code></p
 <p>Reading, translating, compiling the Java and both runs take about 40 seconds together. The report is in German, as are all reports of the command line.</p>
 
 <h2 id="pruefung">How it is tested</h2>
-<p>The probe writes its Fortran sources itself, one of them with an INCLUDE from its own folder, and checks call and return code, reading with statements counted by hand, writing without silent overwriting, verifying (equal and with the same runtime error), running in both ways with the sum 1 + 4 + 9 + 16 = 30 in a file, the gate against <code>../</code>, read errors and package names; for the map a module file without and with a run, including a macro dividing by zero; for VBA to Java package and files, no silent overwriting, verifying equal and with the same runtime error, wrong switches.</p>
+<p>The probe writes its Fortran sources itself, one of them with an INCLUDE from its own folder, and checks call and return code, reading with statements counted by hand, writing without silent overwriting, verifying (equal and with the same runtime error), running in both ways with the sum 1 + 4 + 9 + 16 = 30 in a file, the gate against <code>../</code>, read errors and package names; for the map a module file without and with a run, including a macro dividing by zero; for VBA to Java package and files, no silent overwriting, verifying equal and with the same runtime error, wrong switches; also the target languages, Java as a source, the same program in C, Pascal and Python, and the switches for preprocessor and 8-byte REAL with one third to 9 and to 17 digits.</p>
 
 <footer>
-envisionz-commandline-sprachwandler · test <code>cmd.sprachwandler.Wandleprobe</code> (9 checks) · 8 mutation tests
+envisionz-commandline-sprachwandler · test <code>cmd.sprachwandler.Wandleprobe</code> (15 checks) · 14 mutation tests
 </footer>
 </div>
 </main>
