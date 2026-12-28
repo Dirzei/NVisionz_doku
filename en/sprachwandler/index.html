@@ -230,13 +230,18 @@ math[display="block"]{margin:10px 0}
 <a class="rubrik" href="#schnell">Two interpreters</a>
 <a class="rubrik" href="#ziele">C, Python and Fortran as targets</a>
 <a class="rubrik" href="#altcode">Fortran 90 in old code</a>
-<a class="rubrik" href="#fremd">C, Pascal and Python as sources</a>
+<a class="rubrik" href="#c">C as a source</a>
+<a class="rubrik" href="#python">Python as a source</a>
+<a class="rubrik" href="#cobol">COBOL as a source</a>
+<a class="rubrik" href="#fremd">Pascal as a source</a>
 <a class="rubrik" href="#tor">Running only behind the gate</a>
 <a class="rubrik" href="#regeln">Where the standard leaves room</a>
 <a class="rubrik" href="#pruefung">How it is tested</a>
 <a class="rubrik" href="#vba">Macros in workbooks</a>
 <a class="rubrik" href="#vbajava">VBA as Java</a>
 <a class="rubrik" href="#stand">Status and limits</a>
+<a class="unterseite" href="fehler.html">Which programming errors it finds</a>
+<a class="unterseite" href="umfang.html">What the language converter translates</a>
 </div>
 </div>
 <div class="gruppe" data-gruppe="9">Sound, image, video</div>
@@ -326,12 +331,12 @@ math[display="block"]{margin:10px 0}
 <header class="titel">
   <div class="modul">envisionz-framework-sprachwandler</div>
   <h1>Translating programs between languages</h1>
-  <p class="unter">Overview, as of 27 Dec 2026. The language converter reads Fortran, VBA macros and a subset each of C, Pascal and Python, turns them into an intermediate language and writes Java from it that needs nothing but the JDK; Fortran programs can also be written as C, Python and cleaned-up Fortran. An own interpreter runs the intermediate language; it is the measure against which the generated Java is verified. No third-party library, built on the <a href="../grammatik/index.html">grammar core</a>.</p>
+  <p class="unter">Overview, as of 28 Dec 2026. The language converter reads Fortran, C, Python, COBOL, VBA macros and a subset of Pascal, turns them into an intermediate language and writes Java from it that needs nothing but the JDK; programs in Fortran and C can also be written as C, Python and cleaned-up Fortran. An own interpreter runs the intermediate language; it is the measure against which the generated Java is verified. No third-party library, built on the <a href="../grammatik/index.html">grammar core</a>.</p>
 </header>
 
 <div class="zahlen">
-  <div class="zahl"><b>5</b><span>source languages: Fortran, VBA, C, Pascal, Python</span></div>
-  <div class="zahl"><b>4</b><span>target languages for Fortran: Java, C, Python, Fortran</span></div>
+  <div class="zahl"><b>6</b><span>source languages: Fortran, VBA, C, Pascal, Python, COBOL</span></div>
+  <div class="zahl"><b>4</b><span>target languages for Fortran and C: Java, C, Python, Fortran</span></div>
   <div class="zahl"><b>103,100</b><span>statements in the largest test case, without a message</span></div>
   <div class="zahl"><b>bit-identical</b><span>interpreter, generated Java and reference compiler</span></div>
   <div class="zahl"><b>0</b><span>dependencies of the generated Java besides the JDK</span></div>
@@ -400,23 +405,53 @@ math[display="block"]{margin:10px 0}
 
 <h2 id="altcode">Fortran 90 in old code</h2>
 <p>Grown programs mix fixed form with newer elements. The reader accepts those that occur in the largest test case: preprocessor, free form, modules with <code>USE</code>, <code>ALLOCATE</code> and <code>DEALLOCATE</code>, array sections and arithmetic on whole arrays, <code>SELECT CASE</code>. On request REAL without a length has 8 bytes. This test case is an open-source flow solver of 332 files. Interpreter and Java agree there in every file. With the mathematics library of the reference compiler, C, Java and the fast interpreter are bit-identical to it; with the built-in, correctly rounded one some files differ in the last digits.</p>
+<p>Newer programs add: <code>INTEGER*8</code> and the kinds given with <code>KIND</code>, array constructors in square brackets, derived types with components, arrays and types inside, functions that return an array or a type, <code>ELEMENTAL</code>, <code>RECURSIVE</code>, the command arguments, environment variables, bit patterns such as <code>Z'FF'</code>, <code>IEEE_IS_NAN</code>, <code>ADVANCE='NO'</code> and stream files. A switch makes the lines for OpenMP count; the calculation still uses one thread.</p>
+<p>Measured on 15 small Fortran programs from a public collection of language comparisons. Twelve give the same characters as the original in the interpreter, as Java and as C, whatever switches the original was compiled with. Two differ in a single word, and only when the reference compiler may fuse multiplication and addition; it then differs from itself as well. One reads a variable that never got a value and therefore has no correct result.</p>
 <p>The Java writer splits very large program units into partial methods, because Java limits the size of a method.</p>
 
-<h2 id="fremd">C, Pascal and Python as sources</h2>
-<p class="einl">A subset each, for computing programs without files and without input. The target is Java.</p>
+<h2 id="c">C as a source</h2>
+<p class="einl">C takes the same route as Fortran: both interpreters, verification and all four target languages.</p>
+<p>The whole memory of a C program is a single array of bytes, and a pointer is a position in it. That makes pointer arithmetic, unions, pointers to functions and reinterpreting a value work as well. A wrong pointer hits something or other, as it does in C; it can only be noticed outside the array. There the interpreters, Java and Python report it; the generated C and Fortran do not check.</p>
 <ul>
-  <li><b>C:</b> arithmetic and types as in the widespread compiler, preprocessor with macros, arrays, structures, <code>printf</code>. Pointers as an array, as a reference to a value and as a string; pointer arithmetic and function pointers are reported.</li>
-  <li><b>Pascal:</b> records, arrays with their own bounds, nested procedures, always with range and overflow checks. Pointers, set variables, files and units are reported.</li>
-  <li><b>Python:</b> integers of any size, lists, tuples, dictionaries, sets, comprehensions, format specifications. Classes, <code>try</code>, <code>with</code>, generator functions and modules other than <code>math</code> are reported.</li>
+  <li><b>Language:</b> preprocessor with macros, structures, enumerations, arrays sized at run time, functions with any number of arguments, recursion. Unsigned integers compute correctly, <code>long</code> has 8 bytes.</li>
+  <li><b>Library:</b> input and output, files, memory management, strings, sorting, mathematics, time. It is written in C itself and translated along with the program as far as the program calls it. Files pass through the same gate as in Fortran.</li>
+  <li><b>Reported</b> are bit fields, complex numbers, assembler, vector instructions, threads and a jump into a block.</li>
 </ul>
-<p>What is outside the subset is named in a message with its line. The rest of the program is translated all the same and aborts only when it reaches that point.</p>
+
+<h2 id="python">Python as a source</h2>
+<p class="einl">Python 3.9 with its own interpreter and its own runtime. The target is Java that runs without Python.</p>
+<ul>
+  <li><b>Language:</b> classes with their own operators and multiple inheritance, exceptions, <code>with</code>, generators, decorators, nested functions, comprehensions, unpacking, f-strings, integers of any size, complex numbers, bytes.</li>
+  <li><b>Modules:</b> 25 of the standard library, among them <code>math</code>, <code>sys</code>, <code>re</code>, <code>itertools</code>, <code>functools</code>, <code>collections</code>, <code>heapq</code>, <code>bisect</code>, <code>array</code> and <code>io</code>, plus your own modules next to the program. <code>multiprocessing</code> computes one after the other in the same process: same output, no gain in time.</li>
+  <li><b>Reported</b> are <code>async</code>, <code>eval</code> and <code>exec</code>, <code>globals</code>, metaclasses, classes derived from built-in types such as <code>int</code> or <code>str</code>, packages and all other modules.</li>
+</ul>
+<p>Measured on 20 programs from a public collection of language comparisons and on the decimal arithmetic module of Python itself, 6410 lines, with 64,757 test cases. Interpreter and generated Java print the same as Python everywhere, character by character.</p>
+
+<h2 id="cobol">COBOL as a source</h2>
+<p class="einl">COBOL-85 with its own interpreter and its own runtime. The target is Java that runs without a COBOL system.</p>
+<ul>
+  <li><b>Data:</b> every field is a piece of memory with a picture. That is why <code>REDEFINES</code>, groups and reference modification work without special cases. Arithmetic is decimal and rounds only when storing.</li>
+  <li><b>Control flow:</b> every paragraph becomes a method that says where to go on. So <code>PERFORM … THRU</code>, <code>GO TO</code> and falling through into the next paragraph stay what they were.</li>
+  <li><b>Files</b> are sequential, relative and indexed, plus sorting and merging. They pass through the same gate as in Fortran.</li>
+  <li><b>Reported</b> are <code>EXEC SQL</code>, <code>EXEC CICS</code>, screens, the report writer, communication and classes.</li>
+</ul>
+<p>Measured on the test collection of the US standards institute NIST. Of 404 programs 374 run without a finding, with 9103 passed checks, the same in the interpreter and as Java. Of the other 30, 29 write no report and one waits for an operator; with GnuCOBOL they behave the same way. Of 361 reports that GnuCOBOL writes too, 351 are equal byte for byte, and the other ten are explained. It has not been measured on grown applications yet.</p>
+
+<h2 id="fremd">Pascal as a source</h2>
+<p class="einl">A subset, for computing programs without files and without input. The target is Java.</p>
+<ul>
+  <li><b>Pascal:</b> records, arrays with their own bounds, nested procedures, always with range and overflow checks. Pointers, set variables, files and units are reported.</li>
+</ul>
+<p>What is not translated in Pascal, Python or COBOL is named in a message with its line. The rest of the program is translated all the same and aborts only when it reaches that point.</p>
 
 <h2 id="tor">Running only behind the gate</h2>
 <p>Running is an option: without an explicit switch nothing runs. If it does, a gate decides what the program may do outside. Files only in the released folder – no absolute path, no drive, no <code>..</code>, no device names, not through links –, plus limits on the number of statements, on memory (checked before allocating) and on output. Processes, network and foreign libraries do not exist in the intermediate language at all. A breach of the gate aborts and cannot be caught inside the program.</p>
 
 <h2 id="regeln">Where the standard leaves room</h2>
 <ul>
-  <li>Local variables are static; recursion is a runtime error.</li>
+  <li>Local variables are static. With <code>RECURSIVE</code> every further call gets its own area, at most 5000 deep; without the word recursion is a runtime error.</li>
+  <li>The interpreter always reports environment variables as not set. Only the translated program, started on its own, reads them.</li>
+  <li>If a program calls a procedure that is in none of the sources, a note appears while reading; it is translated all the same.</li>
   <li>Arguments are passed by address, an array element is the start of an array; fewer arguments than declared are allowed, accessing a missing one is not.</li>
   <li>List-directed output, unformatted records with length markers and rounding on output follow the widespread compiler measured against; lines end with LF.</li>
   <li><code>.AND.</code> and <code>.OR.</code> evaluate the right side only when it matters – like the generated Java.</li>
@@ -431,7 +466,9 @@ math[display="block"]{margin:10px 0}
   <tr><td>Runtime</td><td>FORMAT, number images, lists, files, IOSTAT; mathematics against an independent computation with 60 digits</td></tr>
   <tr><td>Java writer</td><td>the same programs in the interpreter and as Java, output and files equal</td></tr>
   <tr><td>C, Python and Fortran as targets</td><td>Fortran by reading it back; C and Python in measuring runs with their own tools</td></tr>
-  <tr><td>C and Python as sources</td><td>outputs measured with a C compiler and with Python; messages by hand</td></tr>
+  <tr><td>C as a source</td><td>outputs measured with a C compiler or worked out by hand; every program in both interpreters, as Java, and read back from Java and Fortran; plus four third-party packages in measuring runs</td></tr>
+  <tr><td>Python as a source</td><td>outputs measured with Python, in the interpreter and as Java; messages by hand; plus, in measuring runs, 20 third-party programs, 64,757 cases of decimal arithmetic and about 195,000 generated calls</td></tr>
+  <tr><td>COBOL as a source</td><td>outputs by hand or measured with GnuCOBOL, in the interpreter and as Java; plus, in measuring runs, the NIST test collection and 1880 randomly altered programs from it</td></tr>
   <tr><td>Pascal as a source</td><td>outputs by hand from the rules of the language; no Pascal compiler was available</td></tr>
   <tr><td>Hostile input</td><td>corrupted sources and programs without end: no crash, a clean error, the same in both ways</td></tr>
 </table>
@@ -458,7 +495,8 @@ math[display="block"]{margin:10px 0}
 
 <h2 id="stand">Status and limits</h2>
 <ul>
-  <li>Not translated, with a message: <code>ENTRY</code>, <code>INTEGER*8</code>, <code>REAL*16</code>.</li>
+  <li>What is translated per source language and what is not is listed on the page <a href="umfang.html">coverage</a>, which errors in a program come to light on the page <a href="fehler.html">programming errors</a>.</li>
+  <li>Not translated, with a message: <code>ENTRY</code>, <code>REAL*16</code>, <code>POINTER</code>, strings whose length is only known at run time, <code>OPTIONAL</code>, <code>MASK=</code>, arrays as subscripts, <code>SAVE</code> or initial values in a unit with <code>RECURSIVE</code>.</li>
   <li>Array bounds are not checked, only the memory area.</li>
   <li>VBA: the arithmetic rules follow the language description but have not yet been measured against Excel. Not modelled: forms, charts, <code>Union</code>, the 1904 date system in formulas. External references are never resolved: files, other workbooks, the folder of the workbook, programs and foreign libraries are blocked. The map lists them and states whether the macro still runs to the end.</li>
   <li>VBA: names in square brackets (<code>[My Name]</code>) and the short form for ranges (<code>[A1]</code>, <code>[Sheet1!A1]</code>) are read; formulas in square brackets (<code>[SUM(A1:A3)]</code>) are reported and not calculated.</li>
@@ -466,7 +504,7 @@ math[display="block"]{margin:10px 0}
 </ul>
 
 <footer>
-envisionz-framework-sprachwandler · plain JDK · tests <code>envisionz.sprachwandler.fortran.Fortranleseprobe</code> (18 checks), <code>envisionz.sprachwandler.fortran.Zwischenprobe</code> (14), <code>envisionz.sprachwandler.laufzeit.Laufzeitprobe</code> (9) and <code>envisionz.sprachwandler.ziel.Javaschreiberprobe</code> (11), for VBA <code>…vba.Vbaleseprobe</code> (13), <code>…vba.Vbalaufprobe</code> (13), <code>…vba.Mappenformelprobe</code> (7), <code>…vba.Vbabibliotheksprobe</code> (4) and <code>…vba.Makrokartenprobe</code> (8), <code>…ziel.Vbaschreiberprobe</code> (9), <code>…ziel.Klammernamenprobe</code> (7), also <code>…zs.Schnellprobe</code> (5), <code>…ziel.Javaleserprobe</code> (9), <code>…ziel.Fremdschreiberprobe</code> (7), <code>…ziel.Altcodeprobe</code> (8), <code>…ziel.Teilmethodenprobe</code> (6), <code>…fremd.Cleserprobe</code> (7), <code>…fremd.Pascalleserprobe</code> (4), <code>…fremd.Pythonleserprobe</code> (6) and <code>…Feindfremdprobe</code> (8) · 241 mutation tests
+envisionz-framework-sprachwandler · plain JDK · tests <code>envisionz.sprachwandler.fortran.Fortranleseprobe</code> (18 checks), <code>envisionz.sprachwandler.fortran.Zwischenprobe</code> (14), <code>envisionz.sprachwandler.laufzeit.Laufzeitprobe</code> (9) and <code>envisionz.sprachwandler.ziel.Javaschreiberprobe</code> (11), for VBA <code>…vba.Vbaleseprobe</code> (13), <code>…vba.Vbalaufprobe</code> (13), <code>…vba.Mappenformelprobe</code> (7), <code>…vba.Vbabibliotheksprobe</code> (4) and <code>…vba.Makrokartenprobe</code> (8), <code>…ziel.Vbaschreiberprobe</code> (9), <code>…ziel.Klammernamenprobe</code> (7), also <code>…zs.Schnellprobe</code> (5), <code>…ziel.Javaleserprobe</code> (9), <code>…ziel.Fremdschreiberprobe</code> (7), <code>…ziel.Altcodeprobe</code> (8), <code>…ziel.Neufortranprobe</code> (9), <code>…ziel.Paketfortranprobe</code> (6), <code>…ziel.Teilmethodenprobe</code> (6), <code>…fremd.Cleserprobe</code> (7), <code>…fremd.Pascalleserprobe</code> (4), <code>…python.Pythonprobe</code> (12), <code>…python.Pythonabgleichsprobe</code> (5), <code>…ziel.Pyjavaprobe</code> (9), <code>…Feindpythonprobe</code> (3), <code>…cobol.Cobolprobe</code> (10), <code>…cobol.Coboldateiprobe</code> (6), <code>…ziel.Cobolbelegprobe</code> (7), <code>…Feindcobolprobe</code> (3) and <code>…Feindfremdprobe</code> (3) · 325 mutation tests
 </footer>
 </div>
 </main>

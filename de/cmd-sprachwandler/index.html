@@ -299,7 +299,10 @@ math[display="block"]{margin:10px 0}
 <a class="eintrag aktiv" href="index.html">commandline-sprachwandler</a>
 <div class="rubriken">
 <a class="rubrik" href="#aufruf">Aufruf</a>
-<a class="rubrik" href="#fremd">C, Pascal und Python</a>
+<a class="rubrik" href="#c">C</a>
+<a class="rubrik" href="#python">Python</a>
+<a class="rubrik" href="#fremd">Pascal</a>
+<a class="rubrik" href="#cobol">COBOL</a>
 <a class="rubrik" href="#vbajava">VBA nach Java</a>
 <a class="rubrik" href="#karte">Karte eines VBA-Makros</a>
 <a class="rubrik" href="#rueckgabe">Rückgabewerte</a>
@@ -321,7 +324,7 @@ math[display="block"]{margin:10px 0}
 <header class="titel">
   <div class="modul">envisionz-commandline-sprachwandler</div>
   <h1>Programme übersetzen auf der Kommandozeile</h1>
-  <p class="unter">Übersicht, Stand 27.12.2026. <code>cmd.sprachwandler.Wandle</code> liest Fortran, die Makros einer Tabellenmappe oder ein kleineres Programm in C, Pascal oder Python, schreibt es als Java, belegt die Übersetzung und führt es – nur auf ausdrücklichen Wunsch – aus. Die Arbeit macht <a href="../sprachwandler/index.html">framework-sprachwandler</a>; die <a href="../app-sprachwandler/index.html">App</a> ruft dieselbe Klasse.</p>
+  <p class="unter">Übersicht, Stand 28.12.2026. <code>cmd.sprachwandler.Wandle</code> liest Fortran, C, Python, COBOL, die Makros einer Tabellenmappe oder ein kleineres Programm in Pascal, schreibt es als Java, belegt die Übersetzung und führt es – nur auf ausdrücklichen Wunsch – aus. Die Arbeit macht <a href="../sprachwandler/index.html">framework-sprachwandler</a>; die <a href="../app-sprachwandler/index.html">App</a> ruft dieselbe Klasse.</p>
 </header>
 
 <div class="zahlen">
@@ -333,6 +336,7 @@ math[display="block"]{margin:10px 0}
 <h2 id="aufruf">Aufruf</h2>
 <pre><code>java cmd.sprachwandler.Wandle -quelle:DATEI|ORDNER|LISTE.txt [-einbinden:ORDNER;…]
      [-definiere:NAME[=WERT];…] [-reell8]              Präprozessor, REAL mit 8 Byte
+     [-openmp]                                         Zeilen hinter !$ mitlesen, ein Faden
      [-nur:analyse|zuordnung]                          nur lesen; welche Zeile wohin kam
      [-ziel:java|c|python|fortran]
      [-aus:ORDNER [-paket:NAME] [-ueberschreiben]]     schreiben
@@ -344,8 +348,14 @@ java cmd.sprachwandler.Wandle -quelle:MAPPE|MODUL.bas|ORDNER [-geschuetzt]
      [-aus:ORDNER [-paket:NAME] [-mappe:lesen|einbetten] [-ueberschreiben]]
      [-modul:NAME;…] [-nur:liste] [-bericht[:DATEI.md]]
      [-belegen:[MODUL.]MAKRO] [-schritte:N]           VBA nach Java
-java cmd.sprachwandler.Wandle -quelle:DATEI.c|.pas|.py|ORDNER [-aus:ORDNER [-paket:NAME]]
-     [-belegen[:FUNKTION]] [-ausfuehren]              C, Pascal, Python nach Java</code></pre>
+java cmd.sprachwandler.Wandle -quelle:DATEI.py|ORDNER [-aus:ORDNER [-paket:NAME]]
+     [-belegen[:FUNKTION] [-daten:ORDNER]] [-eingabe:DATEI] ["-argumente:A B …"]
+     [-ausfuehren[:interpreter|java] [-ordner:ORDNER]] Python nach Java
+java cmd.sprachwandler.Wandle -quelle:DATEI.pas|ORDNER [-aus:ORDNER [-paket:NAME]]
+     [-belegen[:FUNKTION]] [-ausfuehren]              Pascal nach Java
+java cmd.sprachwandler.Wandle -quelle:DATEI.cob|ORDNER [-aus:ORDNER [-paket:NAME]]
+     [-einbinden:ORDNER] [-haupt:NAME] ["-schalter:1,3"] [-eingabe:DATEI]
+     [-belegen [-daten:ORDNER]] [-ausfuehren[:interpreter|java] [-ordner:ORDNER]]   COBOL nach Java</code></pre>
 <ul>
   <li><b>Quelle</b> ist eine Datei, ein Ordner (alle <code>.f</code>, <code>.for</code>, <code>.f77</code>, <code>.ftn</code>, <code>.f90</code>, <code>.f95</code>, nach Namen geordnet), ein Ordner mit Java, das hier aus Fortran entstand, oder eine Liste mit einer Datei je Zeile. INCLUDE sucht zuerst in den Ordnern von <code>-einbinden</code>, dann neben der einbindenden Datei.</li>
   <li><b>Das Paket</b> kommt aus dem Namen der Quelle: aus <code>bau_liste.txt</code> wird <code>fortran.bau_liste</code>. Ein Name, der mit einer Ziffer beginnt oder ein Java-Wort ist, wird angepasst.</li>
@@ -354,8 +364,17 @@ java cmd.sprachwandler.Wandle -quelle:DATEI.c|.pas|.py|ORDNER [-aus:ORDNER [-pak
   <li><b>Ausführen</b> liest und schreibt nur im <code>-ordner</code>. Vorgabe ist der schnelle Interpreter, <code>:bezug</code> nimmt den einfachen; <code>-ausfuehren:java</code> übersetzt das erzeugte Java im Speicher, lässt es auf Kopien laufen und schreibt danach nur, was das Tor annimmt.</li>
 </ul>
 
-<h2 id="fremd">C, Pascal und Python</h2>
-<p>Je eine Teilmenge der Sprache, ohne Dateien und ohne Eingabe; Ziel ist Java. <code>-ausfuehren</code> läuft hier im Interpreter und braucht keinen Ordner. <code>-belegen</code> vergleicht das ganze Programm, <code>-belegen:FUNKTION</code> eine einzelne Funktion ohne Argumente. Eine Stelle außerhalb der Teilmenge steht als Meldung mit Zeile da, die Rückgabe ist dann 3.</p>
+<h2 id="c">C</h2>
+<p>Für C (<code>.c</code>, ein Ordner davon oder eine Liste) gelten dieselben Schalter wie für Fortran, außer <code>-reell8</code> und <code>-openmp</code>: alle vier Zielsprachen, <code>-einbinden</code> für <code>#include</code>, <code>-definiere</code>, <code>-daten</code>, <code>-eingabe</code>, <code>-ausfuehren</code> mit Interpreter oder Java. Ohne <code>-ordner</code> läuft ein C-Programm auch, dann ohne Dateien. <code>-belegen:FUNKTION</code> rechnet statt <code>main</code> eine einzelne Funktion ohne Argumente.</p>
+
+<h2 id="python">Python</h2>
+<p>Die Quelle ist das Startprogramm; eigene Module findet der Leser daneben. <code>-argumente</code> gibt dem Programm seine Argumente, getrennt durch Leerzeichen. <code>-belegen</code> vergleicht die Ausgabe von Interpreter und Java, mit <code>-daten</code> auch die Dateien. <code>-ausfuehren</code> nimmt den Interpreter, <code>-ausfuehren:java</code> das übersetzte Java; ohne <code>-ordner</code> gibt es keine Dateien. Beim Belegen steht die Uhr. Eine Stelle, die nicht übersetzt wird, ergibt eine Meldung mit Zeile und Rückgabe 3, ein Laufzeitfehler beim Ausführen Rückgabe 6.</p>
+
+<h2 id="fremd">Pascal</h2>
+<p>Eine Teilmenge der Sprache, ohne Dateien und ohne Eingabe; Ziel ist Java. <code>-ausfuehren</code> läuft hier im Interpreter und braucht keinen Ordner. <code>-belegen</code> vergleicht das ganze Programm, <code>-belegen:FUNKTION</code> eine einzelne Funktion ohne Argumente. Eine Stelle außerhalb der Teilmenge steht als Meldung mit Zeile da, die Rückgabe ist dann 3.</p>
+
+<h2 id="cobol">COBOL</h2>
+<p>Die Quelle ist eine Datei (<code>.cob</code>, <code>.cbl</code>, <code>.cobol</code>) oder ein Ordner davon; ob feste oder freie Form, erkennt der Leser. Kopierbücher sucht er in den Ordnern von <code>-einbinden</code>. Stehen mehrere Programme in der Quelle, beginnt das erste, mit <code>-haupt:NAME</code> ein anderes. <code>-schalter</code> setzt die Schalter des Programms. Ohne <code>-ordner</code> gibt es keine Dateien.</p>
 
 <h2 id="vbajava">VBA nach Java</h2>
 <p>Ist die Quelle eine Mappe mit Makros (<code>.xlsm</code>, <code>.xlsb</code>, <code>.xls</code>, <code>.docm</code>, <code>.pptm</code>), eine Moduldatei (<code>.bas</code>, <code>.cls</code>, <code>.frm</code>) oder ein Ordner davon, wird VBA übersetzt. Das Paket heißt dann <code>vba.&lt;Name&gt;</code>. Mit <code>-mappe:lesen</code> (Vorgabe) liest das erzeugte Programm die Mappe beim Start, mit <code>-mappe:einbetten</code> trägt es ihre Werte und Formeln in sich. <code>-belegen:MAKRO</code> führt das Makro im Interpreter und als übersetztes Java auf der Mappe im Speicher aus und vergleicht Ausgabe, Fehler und alle Zellen; ohne Mappe läuft es auf einer leeren. Für VBA gibt es kein <code>-einbinden</code>, <code>-daten</code>, <code>-eingabe</code> und <code>-ausfuehren</code>: Dateien sind geblockt.</p>
@@ -395,10 +414,10 @@ belegt: Interpreter und Java gleich (Konsole 2341 Zeichen, 11 Dateien)</code></p
 <p>Lesen, Übersetzen, Übersetzen des Java und beide Läufe zusammen dauern rund 40 Sekunden.</p>
 
 <h2 id="pruefung">Wie geprüft wird</h2>
-<p>Die Probe schreibt ihre Fortran-Quellen selbst, darunter eine mit INCLUDE aus einem eigenen Ordner, und prüft Aufruf und Rückgabe, Lesen mit von Hand gezählten Anweisungen, Schreiben ohne stilles Überschreiben, Belegen (gleich und mit demselben Laufzeitfehler), Ausführen in beiden Wegen mit der Summe 1 + 4 + 9 + 16 = 30 in einer Datei, das Tor gegen <code>../</code>, Lesefehler und die Paketnamen; für die Karte eine Moduldatei ohne und mit Lauf, darunter ein Makro mit Division durch null; für VBA nach Java Paket und Dateien, kein stilles Überschreiben, Belegen gleich und mit demselben Laufzeitfehler, falsche Schalter; dazu die Zielsprachen, Java als Quelle, dasselbe Programm in C, Pascal und Python und die Schalter für Präprozessor und 8-Byte-REAL mit einem Drittel auf 9 und auf 17 Stellen.</p>
+<p>Die Probe schreibt ihre Fortran-Quellen selbst, darunter eine mit INCLUDE aus einem eigenen Ordner, und prüft Aufruf und Rückgabe, Lesen mit von Hand gezählten Anweisungen, Schreiben ohne stilles Überschreiben, Belegen (gleich und mit demselben Laufzeitfehler), Ausführen in beiden Wegen mit der Summe 1 + 4 + 9 + 16 = 30 in einer Datei, das Tor gegen <code>../</code>, Lesefehler und die Paketnamen; für die Karte eine Moduldatei ohne und mit Lauf, darunter ein Makro mit Division durch null; für VBA nach Java Paket und Dateien, kein stilles Überschreiben, Belegen gleich und mit demselben Laufzeitfehler, falsche Schalter; dazu die Zielsprachen, Java als Quelle, dasselbe Programm in C, Pascal und Python, COBOL in einer eigenen Probe und die Schalter für Präprozessor und 8-Byte-REAL mit einem Drittel auf 9 und auf 17 Stellen.</p>
 
 <footer>
-envisionz-commandline-sprachwandler · Probe <code>cmd.sprachwandler.Wandleprobe</code> (15 Prüfungen) · 14 Gegenproben
+envisionz-commandline-sprachwandler · Probe <code>cmd.sprachwandler.Wandleprobe</code> (15 Prüfungen) und <code>cmd.sprachwandler.Cobolaufrufprobe</code> (18) · 18 Gegenproben
 </footer>
 </div>
 </main>

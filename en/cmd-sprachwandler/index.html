@@ -299,7 +299,10 @@ math[display="block"]{margin:10px 0}
 <a class="eintrag aktiv" href="index.html">commandline-sprachwandler</a>
 <div class="rubriken">
 <a class="rubrik" href="#aufruf">Call</a>
-<a class="rubrik" href="#fremd">C, Pascal and Python</a>
+<a class="rubrik" href="#c">C</a>
+<a class="rubrik" href="#python">Python</a>
+<a class="rubrik" href="#fremd">Pascal</a>
+<a class="rubrik" href="#cobol">COBOL</a>
 <a class="rubrik" href="#vbajava">VBA to Java</a>
 <a class="rubrik" href="#karte">Map of a VBA macro</a>
 <a class="rubrik" href="#rueckgabe">Return codes</a>
@@ -321,7 +324,7 @@ math[display="block"]{margin:10px 0}
 <header class="titel">
   <div class="modul">envisionz-commandline-sprachwandler</div>
   <h1>Translating programs on the command line</h1>
-  <p class="unter">Overview, as of 27 Dec 2026. <code>cmd.sprachwandler.Wandle</code> reads Fortran, the macros of a workbook or a smaller program in C, Pascal or Python, writes it as Java, verifies the translation and runs it – only when explicitly asked. The work is done by <a href="../sprachwandler/index.html">framework-sprachwandler</a>; the <a href="../app-sprachwandler/index.html">app</a> calls the same class.</p>
+  <p class="unter">Overview, as of 28 Dec 2026. <code>cmd.sprachwandler.Wandle</code> reads Fortran, C, Python, COBOL, the macros of a workbook or a smaller program in Pascal, writes it as Java, verifies the translation and runs it – only when explicitly asked. The work is done by <a href="../sprachwandler/index.html">framework-sprachwandler</a>; the <a href="../app-sprachwandler/index.html">app</a> calls the same class.</p>
 </header>
 
 <div class="zahlen">
@@ -333,6 +336,7 @@ math[display="block"]{margin:10px 0}
 <h2 id="aufruf">Call</h2>
 <pre><code>java cmd.sprachwandler.Wandle -quelle:FILE|FOLDER|LIST.txt [-einbinden:FOLDER;…]
      [-definiere:NAME[=VALUE];…] [-reell8]             preprocessor, REAL with 8 bytes
+     [-openmp]                                         read the lines after !$ too, one thread
      [-nur:analyse|zuordnung]                          read only; which line went where
      [-ziel:java|c|python|fortran]
      [-aus:FOLDER [-paket:NAME] [-ueberschreiben]]     write
@@ -344,8 +348,14 @@ java cmd.sprachwandler.Wandle -quelle:WORKBOOK|MODULE.bas|FOLDER [-geschuetzt]
      [-aus:FOLDER [-paket:NAME] [-mappe:lesen|einbetten] [-ueberschreiben]]
      [-modul:NAME;…] [-nur:liste] [-bericht[:FILE.md]]
      [-belegen:[MODULE.]MACRO] [-schritte:N]          VBA to Java
-java cmd.sprachwandler.Wandle -quelle:FILE.c|.pas|.py|FOLDER [-aus:FOLDER [-paket:NAME]]
-     [-belegen[:FUNCTION]] [-ausfuehren]              C, Pascal, Python to Java</code></pre>
+java cmd.sprachwandler.Wandle -quelle:FILE.py|FOLDER [-aus:FOLDER [-paket:NAME]]
+     [-belegen[:FUNCTION] [-daten:FOLDER]] [-eingabe:FILE] ["-argumente:A B …"]
+     [-ausfuehren[:interpreter|java] [-ordner:FOLDER]] Python to Java
+java cmd.sprachwandler.Wandle -quelle:FILE.pas|FOLDER [-aus:FOLDER [-paket:NAME]]
+     [-belegen[:FUNCTION]] [-ausfuehren]              Pascal to Java
+java cmd.sprachwandler.Wandle -quelle:FILE.cob|FOLDER [-aus:FOLDER [-paket:NAME]]
+     [-einbinden:FOLDER] [-haupt:NAME] ["-schalter:1,3"] [-eingabe:FILE]
+     [-belegen [-daten:FOLDER]] [-ausfuehren[:interpreter|java] [-ordner:FOLDER]]   COBOL to Java</code></pre>
 <ul>
   <li><b>The source</b> is a file, a folder (all <code>.f</code>, <code>.for</code>, <code>.f77</code>, <code>.ftn</code>, <code>.f90</code>, <code>.f95</code>, sorted by name), a folder of Java that was made here from Fortran, or a list with one file per line. INCLUDE searches the folders of <code>-einbinden</code> first, then next to the including file.</li>
   <li><b>The package</b> comes from the name of the source: <code>bau_liste.txt</code> becomes <code>fortran.bau_liste</code>. A name starting with a digit or being a Java keyword is adjusted.</li>
@@ -354,8 +364,17 @@ java cmd.sprachwandler.Wandle -quelle:FILE.c|.pas|.py|FOLDER [-aus:FOLDER [-pake
   <li><b>Running</b> reads and writes only in <code>-ordner</code>. The default is the fast interpreter, <code>:bezug</code> takes the simple one; <code>-ausfuehren:java</code> compiles the generated Java in memory, runs it on copies and afterwards writes only what the gate accepts.</li>
 </ul>
 
-<h2 id="fremd">C, Pascal and Python</h2>
-<p>A subset of each language, without files and without input; the target is Java. <code>-ausfuehren</code> runs in the interpreter here and needs no folder. <code>-belegen</code> compares the whole program, <code>-belegen:FUNCTION</code> a single function without arguments. A spot outside the subset is named in a message with its line, and the return code is then 3.</p>
+<h2 id="c">C</h2>
+<p>C (<code>.c</code>, a folder of it or a list) takes the same switches as Fortran, except <code>-reell8</code> and <code>-openmp</code>: all four target languages, <code>-einbinden</code> for <code>#include</code>, <code>-definiere</code>, <code>-daten</code>, <code>-eingabe</code>, <code>-ausfuehren</code> with interpreter or Java. A C program also runs without <code>-ordner</code>, then without files. <code>-belegen:FUNCTION</code> computes a single function without arguments instead of <code>main</code>.</p>
+
+<h2 id="python">Python</h2>
+<p>The source is the main program; the reader finds your own modules next to it. <code>-argumente</code> passes the arguments of the program, separated by spaces. <code>-belegen</code> compares the output of interpreter and Java, with <code>-daten</code> the files as well. <code>-ausfuehren</code> takes the interpreter, <code>-ausfuehren:java</code> the compiled Java; without <code>-ordner</code> there are no files. While verifying, the clock stands still. A spot that is not translated gives a message with its line and return code 3, a runtime error while running gives return code 6.</p>
+
+<h2 id="fremd">Pascal</h2>
+<p>A subset of the language, without files and without input; the target is Java. <code>-ausfuehren</code> runs in the interpreter here and needs no folder. <code>-belegen</code> compares the whole program, <code>-belegen:FUNCTION</code> a single function without arguments. A spot outside the subset is named in a message with its line, and the return code is then 3.</p>
+
+<h2 id="cobol">COBOL</h2>
+<p>The source is a file (<code>.cob</code>, <code>.cbl</code>, <code>.cobol</code>) or a folder of them; the reader recognises fixed or free form itself. It looks for copybooks in the folders of <code>-einbinden</code>. If the source holds several programs, the first one starts, or another with <code>-haupt:NAME</code>. <code>-schalter</code> sets the switches of the program. Without <code>-ordner</code> there are no files.</p>
 
 <h2 id="vbajava">VBA to Java</h2>
 <p>If the source is a workbook with macros (<code>.xlsm</code>, <code>.xlsb</code>, <code>.xls</code>, <code>.docm</code>, <code>.pptm</code>), a module file (<code>.bas</code>, <code>.cls</code>, <code>.frm</code>) or a folder of them, VBA is translated. The package is then called <code>vba.&lt;name&gt;</code>. With <code>-mappe:lesen</code> (default) the generated program reads the workbook at start, with <code>-mappe:einbetten</code> it carries its values and formulas inside. <code>-belegen:MACRO</code> runs the macro in the interpreter and as compiled Java on the workbook in memory and compares output, errors and all cells; without a workbook it runs on an empty one. For VBA there is no <code>-einbinden</code>, <code>-daten</code>, <code>-eingabe</code> or <code>-ausfuehren</code>: files are blocked.</p>
@@ -395,10 +414,10 @@ belegt: Interpreter und Java gleich (Konsole 2341 Zeichen, 11 Dateien)</code></p
 <p>Reading, translating, compiling the Java and both runs take about 40 seconds together. The report is in German, as are all reports of the command line.</p>
 
 <h2 id="pruefung">How it is tested</h2>
-<p>The probe writes its Fortran sources itself, one of them with an INCLUDE from its own folder, and checks call and return code, reading with statements counted by hand, writing without silent overwriting, verifying (equal and with the same runtime error), running in both ways with the sum 1 + 4 + 9 + 16 = 30 in a file, the gate against <code>../</code>, read errors and package names; for the map a module file without and with a run, including a macro dividing by zero; for VBA to Java package and files, no silent overwriting, verifying equal and with the same runtime error, wrong switches; also the target languages, Java as a source, the same program in C, Pascal and Python, and the switches for preprocessor and 8-byte REAL with one third to 9 and to 17 digits.</p>
+<p>The probe writes its Fortran sources itself, one of them with an INCLUDE from its own folder, and checks call and return code, reading with statements counted by hand, writing without silent overwriting, verifying (equal and with the same runtime error), running in both ways with the sum 1 + 4 + 9 + 16 = 30 in a file, the gate against <code>../</code>, read errors and package names; for the map a module file without and with a run, including a macro dividing by zero; for VBA to Java package and files, no silent overwriting, verifying equal and with the same runtime error, wrong switches; also the target languages, Java as a source, the same program in C, Pascal and Python, COBOL in a probe of its own, and the switches for preprocessor and 8-byte REAL with one third to 9 and to 17 digits.</p>
 
 <footer>
-envisionz-commandline-sprachwandler · test <code>cmd.sprachwandler.Wandleprobe</code> (15 checks) · 14 mutation tests
+envisionz-commandline-sprachwandler · test <code>cmd.sprachwandler.Wandleprobe</code> (15 checks) and <code>cmd.sprachwandler.Cobolaufrufprobe</code> (18) · 18 mutation tests
 </footer>
 </div>
 </main>
