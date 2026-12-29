@@ -1336,7 +1336,7 @@ wasmImports.jsbody = {
 			return conversion.extractJavaScriptNumber(conversion.unproxy(d));
 		}catch( e ) {
 			conversion.handleJSError(e);}}).call(...args),
-	'_JSObject.coerceToFacadeClass___Class_JSObject' : (...args) => (function(cls){
+	'_JSObject.coerceToFacadeClass__java_lang_Class_JSObject' : (...args) => (function(cls){
 		try{
 			return conversion.coerceToFacadeClass(this, cls);
 		}catch( e ) {
@@ -1409,6 +1409,11 @@ wasmImports.jsbody = {
 	'_JsDom.erzeugeNs___String_String_JSObject' : (...args) => (function(ns,tag){
 		try{
 			return document.createElementNS(ns, tag);
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsDom.erzeugeText___String_JSObject' : (...args) => (function(text){
+		try{
+			return document.createTextNode(text);
 		}catch( e ) {
 			conversion.handleJSError(e);}}).call(...args),
 	'_JsDom.erzeuge___String_JSObject' : (...args) => (function(tag){
