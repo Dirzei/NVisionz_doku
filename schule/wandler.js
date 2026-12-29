@@ -1488,6 +1488,26 @@ wasmImports.jsbody = {
 			k.focus(); if (!k.setSelectionRange) return; k.setSelectionRange(ab, bis);const h = parseFloat(getComputedStyle(k).lineHeight) || 18; k.scrollTop = Math.max(0, (k.value.slice(0, ab).split('\n').length - 4) * h);
 		}catch( e ) {
 			conversion.handleJSError(e);}}).call(...args),
+	'_JsDom.ordnerPfad___I_String' : (...args) => (function(i){
+		try{
+			return globalThis.__envisionzOrdner[i][0];
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsDom.ordnerText___I_String' : (...args) => (function(i){
+		try{
+			return globalThis.__envisionzOrdner[i][1];
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsDom.ordnerZahl___I' : (...args) => (function(){
+		try{
+			const l = globalThis.__envisionzOrdner; return l ? l.length : -1;
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsDom.ordner___String_I_I_Runnable_V' : (...args) => (function(typen,zahl,max,r){
+		try{
+			const enden = typen.split(','); const passt = (n) => enden.some((e) => n.toLowerCase().endsWith(e));const text = (b) => { try { return new TextDecoder('utf-8', {fatal: true}).decode(b); } catch (e) { return new TextDecoder('windows-1252').decode(b); } };const fertig = (l) => { globalThis.__envisionzOrdner = l; try { r.run(); } finally { globalThis.__envisionzOrdner = null; } };const lies = async (p) => { if (p.length > zahl) return null; p.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);  let n = 0; const l = []; for (const [pfad, f] of p) { if (f.size > 3 * max) return null; const t = text(await f.arrayBuffer());  n += t.length; if (n > max) return null; l.push([pfad, t]); } return l; };const geh = async (h, vor, p, tiefe) => { for await (const e of h.values()) { if (e.name.startsWith('.') || p.length > zahl) continue;  if (e.kind === 'directory') { if (tiefe < 20) await geh(e, vor + e.name + '/', p, tiefe + 1); }  else if (passt(e.name)) p.push([vor + e.name, await e.getFile()]); } return p; };const feld = () => { const i = document.createElement('input'); i.type = 'file'; i.webkitdirectory = true; i.style.display = 'none';  i.addEventListener('cancel', () => i.remove());  i.addEventListener('change', () => { const p = []; for (const f of i.files) { const w = f.webkitRelativePath || f.name;    const k = w.slice(w.indexOf('/') + 1); if (passt(k) && !('/' + k).includes('/.')) p.push([k, f]); }    i.remove(); lies(p).catch(() => null).then(fertig); }); document.body.appendChild(i); i.click(); };if (!globalThis.showDirectoryPicker) { feld(); return; }globalThis.showDirectoryPicker({mode: 'read'}).then((h) => geh(h, '', [], 0).then(lies).catch(() => null).then(fertig),  (e) => { if (e.name !== 'AbortError') feld(); });
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
 	'_JsDom.setzeAttr___JSObject_String_String_V' : (...args) => (function(e,n,v){
 		try{
 			e.setAttribute(n, v);
@@ -1518,6 +1538,11 @@ wasmImports.jsbody = {
 			try { localStorage.setItem(k, v); } catch (e) {}
 		}catch( e ) {
 			conversion.handleJSError(e);}}).call(...args),
+	'_JsDom.sperren___V' : (...args) => (function(){
+		try{
+			const tu = () => { const m = document.createElement('meta'); m.httpEquiv = 'Content-Security-Policy'; m.content = "connect-src 'none'; form-action 'none'; img-src data: blob:; media-src 'none'; font-src data:; frame-src 'none'; object-src 'none'; worker-src 'none'; manifest-src 'none'"; document.head.appendChild(m); };if (document.readyState === 'complete') tu(); else addEventListener('load', tu);
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
 	'_JsDom.suche___String_JSObject' : (...args) => (function(id){
 		try{
 			return document.getElementById(id);
@@ -1525,7 +1550,7 @@ wasmImports.jsbody = {
 			conversion.handleJSError(e);}}).call(...args),
 	'_JsDom.waehlen___String_I_Runnable_V' : (...args) => (function(typen,max,r){
 		try{
-			const i = document.createElement('input'); i.type = 'file'; i.accept = typen; i.style.display = 'none';const fertig = (t) => { globalThis.__envisionzDatei = t; try { r.run(); } finally { globalThis.__envisionzDatei = null; } };i.addEventListener('cancel', () => i.remove());i.addEventListener('change', () => { const f = i.files && i.files[0]; i.remove(); if (!f) return; if (f.size > 3 * max) { fertig(null); return; } f.text().then((t) => t.length > max ? null : t, () => null).then(fertig); });document.body.appendChild(i); i.click();
+			const i = document.createElement('input'); i.type = 'file'; i.accept = typen; i.style.display = 'none';const fertig = (t) => { globalThis.__envisionzDatei = t; try { r.run(); } finally { globalThis.__envisionzDatei = null; } };i.addEventListener('cancel', () => i.remove());i.addEventListener('change', () => { const f = i.files && i.files[0]; i.remove(); if (!f) return; if (f.size > 3 * max) { fertig(null); return; } f.arrayBuffer().then((b) => { const text = (b) => { try { return new TextDecoder('utf-8', {fatal: true}).decode(b); } catch (e) { return new TextDecoder('windows-1252').decode(b); } }; const t = text(b); return t.length > max ? null : t; }).catch(() => null).then(fertig); });document.body.appendChild(i); i.click();
 		}catch( e ) {
 			conversion.handleJSError(e);}}).call(...args),
 	'_JsDom.wertVon___JSObject_String' : (...args) => (function(e){
