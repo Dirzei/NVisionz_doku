@@ -1375,6 +1375,61 @@ wasmImports.jsbody = {
 			return this?.toString()?? 'undefined';
 		}catch( e ) {
 			conversion.handleJSError(e);}}).call(...args),
+	'_JsBrett.bestellen___JSObject_V' : (...args) => (function(k){
+		try{
+			k.__bestelle();
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsBrett.bildzahl___I_I' : (...args) => (function(i){
+		try{
+			return globalThis.__envisionzBild[i];
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsBrett.einrichten___JSObject_Runnable_Runnable_V' : (...args) => (function(k,m,g){
+		try{
+			const groesse = () => { const d = Math.min(2, Math.max(1, devicePixelRatio || 1)); k.__d = d; const w = Math.round(Math.max(1, k.clientWidth) * d), h = Math.round(Math.max(1, k.clientHeight) * d); if (k.width !== w || k.height !== h) { k.width = w; k.height = h; } };let bestellt = false;k.__bestelle = () => { if (bestellt) return; bestellt = true; requestAnimationFrame(() => { bestellt = false; if (!k.isConnected) return; groesse(); m.run(); }); };new ResizeObserver(() => k.__bestelle()).observe(k);k.tabIndex = 0; k.style.touchAction = 'none'; k.style.userSelect = 'none';const melde = (...a) => { const v = globalThis.__envisionzGeste; globalThis.__envisionzGeste = a; try { g.run(); } finally { globalThis.__envisionzGeste = v; } };const ort = (e) => { const r = k.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };const z = new Map(); let gezogen = false;k.addEventListener('pointerdown', (e) => { if (e.button > 0 || z.size > 1) return; k.focus({preventScroll: true}); try { k.setPointerCapture(e.pointerId); } catch (f) { } gezogen = z.size > 0; z.set(e.pointerId, ort(e)); });k.addEventListener('pointermove', (e) => { const a = z.get(e.pointerId); if (!a) return; const n = ort(e); if (z.size === 1) { if (!gezogen && Math.hypot(n[0] - a[0], n[1] - a[1]) < 4) return;  gezogen = true; z.set(e.pointerId, n); melde('z', a[0], a[1], n[0], n[1]); return; } let o = null; for (const [i, p] of z) if (i !== e.pointerId) o = p; const vor = Math.hypot(a[0] - o[0], a[1] - o[1]), nach = Math.hypot(n[0] - o[0], n[1] - o[1]); z.set(e.pointerId, n); melde('z', (a[0] + o[0]) / 2, (a[1] + o[1]) / 2, (n[0] + o[0]) / 2, (n[1] + o[1]) / 2); if (vor > 10 && nach > 10) melde('m', vor / nach, (n[0] + o[0]) / 2, (n[1] + o[1]) / 2, 0); });k.addEventListener('pointerup', (e) => { const da = z.delete(e.pointerId); if (da && !gezogen) { const p = ort(e); melde('t', p[0], p[1], 0, 0); } });k.addEventListener('pointercancel', (e) => z.delete(e.pointerId));k.addEventListener('wheel', (e) => { if (document.activeElement !== k && !e.ctrlKey) return; e.preventDefault(); const s = Math.max(-240, Math.min(240, e.deltaMode === 1 ? 33 * e.deltaY : e.deltaY)), p = ort(e); melde('m', Math.pow(1.0022, s), p[0], p[1], 0); }, {passive: false});k.addEventListener('keydown', (e) => { if (e.ctrlKey || e.altKey || e.metaKey) return; const x = k.clientWidth / 2, y = k.clientHeight / 2, s = Math.min(x, y) / 3; const p = {ArrowLeft: [s, 0], ArrowRight: [-s, 0], ArrowUp: [0, s], ArrowDown: [0, -s]}[e.key]; const f = {'+': 1 / 1.5, '=': 1 / 1.5, '-': 1.5}[e.key]; if (p) melde('z', x, y, x + p[0], y + p[1]); else if (f) melde('m', f, x, y, 0); else return; e.preventDefault(); });k.__bestelle();
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsBrett.geste___String' : (...args) => (function(){
+		try{
+			return String(globalThis.__envisionzGeste[0]);
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsBrett.gibFrei___I_V' : (...args) => (function(n){
+		try{
+			const l = globalThis.__envisionzBilder; if (l && l[n]) { l[n].close(); delete l[n]; }
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsBrett.hoch___JSObject_I' : (...args) => (function(k){
+		try{
+			return Math.max(1, k.clientHeight);
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsBrett.lade___String_I_Runnable_V' : (...args) => (function(adresse,max,r){
+		try{
+			const fertig = (b) => { let n = 0; if (b) { n = globalThis.__envisionzBildzahl = (globalThis.__envisionzBildzahl || 0) + 1;  (globalThis.__envisionzBilder || (globalThis.__envisionzBilder = {}))[n] = b; } globalThis.__envisionzBild = b ? [n, b.width, b.height] : [0, 0, 0]; try { r.run(); } finally { globalThis.__envisionzBild = null; } };const s = new AbortController(); const u = setTimeout(() => s.abort(), 20000);fetch(adresse, {credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal: s.signal}).then((a) => a.status === 200 ? a.blob() : null).then((b) => b === null || b.size > max ? null : createImageBitmap(b)).catch(() => null).then((b) => { clearTimeout(u); fertig(b); });
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsBrett.messen___JSObject_String_D' : (...args) => (function(k,t){
+		try{
+			const c = k.getContext('2d'); c.save(); c.font = '100px system-ui, sans-serif'; const b = c.measureText(t).width; c.restore(); return b;
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsBrett.weit___JSObject_I' : (...args) => (function(k){
+		try{
+			return Math.max(1, k.clientWidth);
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsBrett.zahl___I_D' : (...args) => (function(i){
+		try{
+			return Number(globalThis.__envisionzGeste[i]);
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsBrett.zeigen___JSObject_String_V' : (...args) => (function(k,s){
+		try{
+			const d = k.__d || 1, bilder = globalThis.__envisionzBilder || {}, w = k.width / d, h = k.height / d;const grund = (x) => { x.setTransform(d, 0, 0, d, 0, 0); x.lineCap = 'round'; x.lineJoin = 'round'; x.textBaseline = 'middle'; };const c = k.getContext('2d'); grund(c);const netz = (f) => { const b = bilder[f[1]]; if (!b) return; const sx = +f[2], sy = +f[3], n = +f[5], q = f[4] / n; const p = new Float64Array(f.length - 6); for (let i = 0; i < p.length; i++) p[i] = f[i + 6] === '-' ? NaN : f[i + 6] / 10; c.save(); c.imageSmoothingEnabled = true; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = 2 * (i * (n + 1) + j), u = a + 2 * (n + 1);  const mx = (p[a] + p[a + 2] + p[u] + p[u + 2]) / 4, my = (p[a + 1] + p[a + 3] + p[u + 1] + p[u + 3]) / 4; if (!(mx === mx)) continue;  let zx = (p[u] - p[a] + p[u + 2] - p[a + 2]) / 2, zy = (p[u + 1] - p[a + 1] + p[u + 3] - p[a + 3]) / 2;  let tx = (p[a + 2] - p[a] + p[u + 2] - p[u]) / 2, ty = (p[a + 3] - p[a + 1] + p[u + 3] - p[u + 1]) / 2;  const ex = (Math.abs(zx) + Math.abs(tx)) / 2 + 1, ey = (Math.abs(zy) + Math.abs(ty)) / 2 + 1;  if (mx + ex < 0 || mx - ex > w || my + ey < 0 || my - ey > h) continue;  const lz = Math.hypot(zx, zy), lt = Math.hypot(tx, ty), quer = Math.abs(zx * ty - zy * tx); if (quer < 1e-6) continue;  const gz = (1 + lt / quer) / q, gt = (1 + lz / quer) / q; zx *= gz; zy *= gz; tx *= gt; ty *= gt;  const x0 = sx + j * q, y0 = sy + i * q, xm = x0 + q / 2, ym = y0 + q / 2; if (Math.hypot(tx, ty) > 24) c.imageSmoothingEnabled = false;  c.setTransform(d * tx, d * ty, d * zx, d * zy, d * (mx - xm * tx - ym * zx), d * (my - xm * ty - ym * zy));  c.drawImage(b, x0, y0, q, q, x0, y0, q, q); } c.restore(); };for (const zeile of s.split('\n')) { const f = zeile.split(' '); switch (f[0]) { case 'F': c.fillStyle = f[1]; c.fillRect(0, 0, w, h); break; case 'K': c.fillStyle = f[1]; c.fillRect(f[2] / 10, f[3] / 10, f[4] / 10, f[5] / 10); break; case 'Z': c.strokeStyle = f[1]; c.lineWidth = f[2] / 10; c.beginPath(); c.moveTo(f[3] / 10, f[4] / 10);  for (let i = 5; i < f.length; i += 2) c.lineTo(f[i] / 10, f[i + 1] / 10); c.stroke(); break; case 'S': c.fillStyle = f[1]; c.beginPath(); for (let i = 2; i < f.length; i += 3) { const x = f[i] / 10, y = f[i + 1] / 10, r = f[i + 2] / 10;  c.moveTo(x + r, y); c.arc(x, y, r, 0, 2 * Math.PI); } c.fill(); break; case 'T': { const t = f.slice(5).join(' '), x = f[3] / 10, y = f[4] / 10; c.font = f[2] / 10 + 'px system-ui, sans-serif';  c.fillStyle = 'rgba(0,0,0,.67)'; c.fillText(t, x + 1, y + 1); c.fillStyle = f[1]; c.fillText(t, x, y); break; } case 'B': netz(f); break; } }
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
 	'_JsDom.abruf___String_I_Runnable_V' : (...args) => (function(adresse,max,r){
 		try{
 			const fertig = (t) => { globalThis.__envisionzDatei = t; try { r.run(); } finally { globalThis.__envisionzDatei = null; } };const s = new AbortController(); const u = setTimeout(() => s.abort(), 20000);fetch(adresse, {credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal: s.signal}).then((a) => a.status === 200 ? a.text() : null).then((t) => t === null || t.length > max ? null : t).catch(() => null).then((t) => { clearTimeout(u); fertig(t); });
@@ -1473,6 +1528,11 @@ wasmImports.jsbody = {
 	'_JsDom.loescheTakt___I_V' : (...args) => (function(id){
 		try{
 			clearInterval(id);
+		}catch( e ) {
+			conversion.handleJSError(e);}}).call(...args),
+	'_JsDom.nebenan___String_String' : (...args) => (function(datei){
+		try{
+			const k = document.querySelector('script[src*="schule/"]'); return k ? new URL(datei, k.src).href : null;
 		}catch( e ) {
 			conversion.handleJSError(e);}}).call(...args),
 	'_JsDom.setzeAttr___JSObject_String_String_V' : (...args) => (function(e,n,v){
