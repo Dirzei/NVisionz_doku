@@ -1,0 +1,53 @@
+# Veroeffentlicht die Website mit frischen Daten (NEU 2026-12-30): jede Stunde das Wetter, einmal am Tag die Bahnelemente der
+# Satelliten. Nichts davon wird eingecheckt: die Dateien stehen nur in der veroeffentlichten Fassung, das Repo waechst nicht.
+#
+# AUSGESCHALTET, solange diese Datei auf .aus endet. Einschalten:
+#   1. im Repo der Website unter Settings, Pages, "Source" von "Deploy from a branch" auf "GitHub Actions" stellen
+#   2. diese Datei in daten-stuendlich.yml umbenennen und hochladen.cmd starten; es legt sie nach .github\workflows
+# Zurueck geht es umgekehrt. GitHub startet Zeitplaene oft verspaetet und laesst auch welche aus; nach 60 Tagen ohne Aenderung
+# im Repo haelt es sie an. Die Seiten nennen deshalb immer die Zeit ihrer Daten.
+name: Website mit frischen Daten
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '52 * * * *'   # die Messwerte der vollen Stunde liegen gegen 43 Minuten danach bereit
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  veroeffentlichen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        id: seite
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Wetter
+        continue-on-error: true
+        env:
+          SEITE: ${{ steps.seite.outputs.base_url }}/schule
+        run: bash .github/wetter-stuendlich.sh schule
+      - name: Bahnelemente
+        continue-on-error: true
+        env:
+          SEITE: ${{ steps.seite.outputs.base_url }}/schule
+          ABSTAND: '72000'
+        run: bash .github/bahnen-taeglich.sh schule
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - uses: actions/deploy-pages@v4
+        id: pages

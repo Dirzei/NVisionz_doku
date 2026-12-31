@@ -359,14 +359,14 @@ math[display="block"]{margin:10px 0}
 </nav>
 <main class="haupt">
 <div class="pfad"><span><a href="../index.html">Overview</a> › <a href="index.html">framework-sprachwandler</a> › Which programming errors it finds</span>
-<div class="fassung" data-version="2026-12-31 11:29" data-datei="../../version.txt" data-aktuell="up to date" data-neu="Newer version online, reload">Version 2026-12-31 11:29</div>
+<div class="fassung" data-version="2026-12-31 11:53" data-datei="../../version.txt" data-aktuell="up to date" data-neu="Newer version online, reload">Version 2026-12-31 11:53</div>
 <a class="sprachwahl" href="../../de/sprachwandler/fehler.html">Deutsch</a></div>
 <div class="seite">
 
 <header class="titel">
   <div class="modul">envisionz-framework-sprachwandler</div>
   <h1>Which programming errors it finds</h1>
-  <p class="unter">As of 30 Dec 2026. The language converter has to read all of a program and run it, and errors show up on the way. In Fortran, C, Pascal and Structured Text it also looks for them on request. This page says which ones, and which not. Back to the <a href="index.html">overview</a>.</p>
+  <p class="unter">As of 31 Dec 2026. The language converter has to read all of a program and run it, and errors show up on the way. In Fortran, C, Pascal and Structured Text it also looks for them on request. This page says which ones, and which not. Back to the <a href="index.html">overview</a>.</p>
 </header>
 
 <h2 id="wege">Six ways</h2>
@@ -394,10 +394,14 @@ math[display="block"]{margin:10px 0}
   <tr><td>Division by zero, real numbers</td><td>checked run</td><td>checked run</td><td>running</td><td>running</td><td>running</td><td>no</td></tr>
   <tr><td>Index outside the array</td><td>suspicion, checked run</td><td>suspicion, checked run</td><td>running</td><td>suspicion, running</td><td>running</td><td>running</td></tr>
   <tr><td>Integer overflow</td><td>suspicion in loops, checked run</td><td>suspicion in loops, checked run</td><td>running</td><td>running, with <code>{$R+}</code></td><td>does not exist</td><td>no</td></tr>
-  <tr><td>Variable read that never got a value</td><td>suspicion, checked run</td><td>suspicion, checked run</td><td>no</td><td>suspicion, checked run</td><td>running</td><td>no</td></tr>
+  <tr><td>Variable, array element or part of a structure read although it never got a value</td><td>suspicion, checked run</td><td>suspicion, checked run</td><td>no</td><td>suspicion, checked run</td><td>running</td><td>no</td></tr>
   <tr><td>Statement that no path leads to</td><td>suspicion</td><td>suspicion</td><td>no</td><td>suspicion</td><td>no</td><td>no</td></tr>
+  <tr><td>Value computed that nobody reads</td><td>suspicion</td><td>suspicion</td><td>no</td><td>suspicion</td><td>no</td><td>no</td></tr>
+  <tr><td>Result depends on what is evaluated first</td><td>suspicion</td><td>suspicion</td><td>does not exist</td><td>no</td><td>does not exist</td><td>does not exist</td></tr>
+  <tr><td>The same memory under two names or types</td><td>suspicion</td><td>suspicion</td><td>no</td><td>suspicion</td><td>does not exist</td><td>no</td></tr>
+  <tr><td>Several threads (OpenMP) add to the same variable</td><td>suspicion, measuring</td><td>suspicion, measuring</td><td>does not exist</td><td>does not exist</td><td>does not exist</td><td>does not exist</td></tr>
   <tr><td>Real numbers compared for equality</td><td>suspicion, measuring</td><td>suspicion, measuring</td><td>no</td><td>suspicion, measuring</td><td>no</td><td>no</td></tr>
-  <tr><td>Long sum, difference of nearly equal values or single precision spoils the result</td><td>measuring</td><td>measuring</td><td>no</td><td>measuring</td><td>no</td><td>no</td></tr>
+  <tr><td>Long sum, difference of nearly equal values, poor formula or single precision spoils the result; loop stops too early or never</td><td>measuring</td><td>measuring</td><td>no</td><td>measuring</td><td>no</td><td>no</td></tr>
   <tr><td>Value loses digits in an assignment without the source saying so</td><td>suspicion</td><td>suspicion</td><td>no</td><td>no</td><td>does not exist</td><td>no</td></tr>
   <tr><td>Argument changed although the comment describes it as input only</td><td>suspicion</td><td>no</td><td>no</td><td>no</td><td>no</td><td>no</td></tr>
   <tr><td><code>COMMON</code> laid out differently</td><td>suspicion</td><td>does not exist</td><td>does not exist</td><td>does not exist</td><td>does not exist</td><td>does not exist</td></tr>
@@ -459,6 +463,47 @@ f.f:10: [Gleichheit] reelle Zahlen auf Gleichheit verglichen</code></pre>
 <p>That reads “index N+1 outside 1 to N”. If the index depends on data, such as a number from a file, the search says nothing. Only the checked run finds that. In C it knows the bound where the array is declared with its size, not behind a pointer.</p>
 <p>Loops whose variable is too small are noticed as well. In C, <code>for (c = 0; c &lt;= 255; c++)</code> never ends if <code>c</code> is an <code>unsigned char</code>, because 255 is followed by 0.</p>
 
+<h3 id="daten">Parts without a value, unused values and memory with two names</h3>
+<p>For this program in C</p>
+<pre><code>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+struct Punkt { double x, y; };
+int naechste(void) { return rand() % 6 + 1; }
+double flaeche(int n) {
+    struct Punkt p;
+    int rest = n % 2;
+    double w = naechste() - naechste();
+    p.x = n;
+    return p.x * p.y * w;
+}
+int vorzeichen(float f) { return *(int *) &amp;f &lt; 0; }
+int main(void) {
+    double s = 0;
+#pragma omp parallel for
+    for (int i = 1; i &lt;= 100; i++)
+        s += 1.0 / i;
+    printf("%f %f %d\n", s, flaeche(3), vorzeichen(-1));
+    return 0;
+}</code></pre>
+<p>the search reports (wrapped here):</p>
+<pre><code>doku.c:10: [nie gesetzt] p.y wird gelesen, bekommt aber nirgends einen Wert
+doku.c:17: [Fäden] s wird in der verteilten Schleife ab Zeile 16 gesammelt, ohne reduction, private oder atomic;
+    die Fäden überschreiben einander
+doku.c:8: [Reihenfolge, wahrscheinlich] naechste steht zweimal im Ausdruck, beide lesen die Zufallszahlen weiter;
+    was zuerst kommt, wählt der Übersetzer
+doku.c:12: [Überlagerung] f wird als Gleitkommazahl mit 4 Byte geschrieben und als ganze Zahl mit 4 Byte gelesen;
+    das Ergebnis hängt von der Zahlendarstellung ab
+doku.c:7: [ungenutzt] rest bekommt einen Wert, wird aber nirgends gelesen</code></pre>
+<p>In order: p.y is read but never gets a value; several threads add to s without protection; the two calls of naechste both draw a random number, and the compiler chooses which comes first; f is written as a floating-point number and read as an integer; rest gets a value that nobody reads.</p>
+<ul>
+  <li><b>Nie gesetzt (never set)</b> also covers parts: an element of an array or a member of a structure. If the array is passed to a procedure that might fill it, the search says nothing.</li>
+  <li><b>Ungenutzt (unused)</b> is a value that nobody reads, or a counter that only counts. Often it is a leftover, sometimes a mistyped name.</li>
+  <li><b>Reihenfolge (order):</b> in C the compiler may choose which side of a minus sign it computes first. If one side changes what the other reads, two compilers give different results. In Fortran this applies to functions that change their arguments or <code>COMMON</code>.</li>
+  <li><b>Überlagerung (overlap):</b> the same memory under two names or two types. In Fortran a call such as <code>CALL S(A, A)</code> is noticed as well if S changes one of the two arguments. The compiler may assume there that they are different.</li>
+  <li><b>Fäden (threads):</b> several of them add to the same variable without protection, and contributions get lost. The OpenMP lines in C and Fortran are read; the computation here always uses one thread.</li>
+</ul>
+<p>Not detected: two pointers that happen to meet at the same place, and threads that add up in arrays or only inside called procedures.</p>
+
 <h3 id="stufen">How reliable a finding is</h3>
 <ul>
   <li><b>sicher (certain):</b> the error occurs whenever the program reaches the place.</li>
@@ -470,9 +515,10 @@ f.f:10: [Gleichheit] reelle Zahlen auf Gleichheit verglichen</code></pre>
 
 <h3 id="korpus">What the search was tried on</h3>
 <ul>
-  <li><b>LAPACK</b>, the double precision part with 72,000 statements: the search takes about three seconds. It reports 38 arguments that a subprogram changes although its comment lists them as input only. In one case the library’s own test programs pass a constant there.</li>
-  <li><b>CFL3D</b>, a flow solver with 103,000 statements: about six seconds and 18 messages on array bounds. Six of them are “likely”, and all six are true.</li>
+  <li><b>LAPACK</b>, the double precision part with 72,000 statements: the search takes about two seconds. It reports 38 arguments that a subprogram changes although its comment lists them as input only. In one case the library’s own test programs pass a constant there.</li>
+  <li><b>CFL3D</b>, a flow solver with 103,000 statements: about three seconds and 18 messages on array bounds. Six of them are “likely”, and all six are true.</li>
   <li><b>C and Pascal</b>, 96 programs with 85,000 statements in total: no message on array bounds and none on overflow, so there were no false alarms of these two kinds.</li>
+  <li><b>Unused values, overlap and order</b>, searched for in 114 sources with 305,000 statements: 233 values that nobody reads, 129 overlaps and 2 findings on the order of evaluation. All of them are graded “Hinweis” (note). In 19 third-party programs with OpenMP there was no false alarm on threads.</li>
 </ul>
 <p>The trials also brought up many false messages, at first more than two hundred in CFL3D. They have been fixed, and there is a test example for each cause. False alarms remain possible all the same.</p>
 
@@ -486,12 +532,15 @@ f.f:11: [nie gesetzt] H wird gelesen, hat aber noch keinen Wert</code></pre>
 <p>It also checks whether a procedure reaches past the end of an array it was given, and whether a variable without <code>SAVE</code> still holds the value of the last call. Of the numbers that are none, only the first one counts, because the others follow from it. In C the checked run, too, knows the bound only where the array is declared with its size. Level and comment apply to it in the same way.</p>
 
 <h2 id="nachmessen">Measuring: what rounding does</h2>
-<p>A computer rounds almost every real number. Mostly that does no harm, but in four kinds of places it can spoil the result:</p>
+<p>A computer rounds almost every real number. Mostly that does no harm, but in seven kinds of places it can spoil the result:</p>
 <ul>
   <li><b>Equality:</b> ten times 0.1 is not exactly 1. A comparison with 1 then misses.</li>
   <li><b>Sum:</b> in a long sum a little is lost with every term.</li>
   <li><b>Cancellation:</b> when two nearly equal values are subtracted, only their last, uncertain digits remain.</li>
   <li><b>Single precision:</b> a number with seven digits enters a computation with sixteen.</li>
+  <li><b>Formula:</b> for some expressions there is a better function: <code>hypot</code> for the root of a sum of squares, <code>expm1</code> for e<sup>x</sup>&nbsp;−&nbsp;1 and <code>log1p</code> for the logarithm of 1&nbsp;+&nbsp;x.</li>
+  <li><b>Stopping threshold:</b> a loop ends as soon as a value changes by less than a fixed number. For large values that number is never reached, for small ones the loop ends too early.</li>
+  <li><b>Threads:</b> if several share a sum, the order of its terms is not fixed, and neither are its last digits. The measurement uses four threads.</li>
 </ul>
 <p>Every numerical program has hundreds of such places, and almost all of them are harmless. A list of them helps nobody. So the language converter measures: first the program runs, and every value is computed alongside with about 32 digits. Then it runs once more for each place that loses something, computing more accurately only there. Reported is what changes the output, the largest effect first. For this example</p>
 <pre><code>      PROGRAM MITTEL
@@ -524,12 +573,41 @@ doku.f:7: [Summe] S wird 100000-mal aufaddiert, ohne Ausgleich bis zu 0.069 % da
 doku.f:9: [einfache Genauigkeit] ein Wert mit einfacher Genauigkeit wird doppelt genau weitergerechnet, bis zu 2.8e-06 % daneben (40030.17470598221 statt 40030.1735920411);
     mit allen Stellen ändert sich die Ausgabe um bis zu 2.8e-06 % (40030.1735920411 statt 40030.17470598221, 1 von 3 Werten)</code></pre>
 <p>In order, each line names the kind of place (sum, equality, cancellation, single precision), how far the value is off there, and how much the output changes when that one place is computed accurately.</p>
+<p>A second program shows the other three kinds:</p>
+<pre><code>      PROGRAM ENDE
+      REAL T, ALT, S, D
+      T = 1.0
+      N = 0
+   10 ALT = T
+      T = 1.3 * COS(T)
+      N = N + 1
+      IF (ABS(T - ALT) .GT. 1.0E-9 .AND. N .LT. 5000) GOTO 10
+      PRINT *, T, N
+      D = 1.0E-5
+      PRINT *, EXP(D) - 1.0
+      S = 0
+!$OMP PARALLEL DO REDUCTION(+:S)
+      DO 20 I = 1, 1000
+   20 S = S + 1.0 / I
+      PRINT *, S
+      END</code></pre>
+<p>With <code>-openmp</code> it reports:</p>
+<pre><code>ende.f:8: [Abbruchschranke] die feste Schranke 1.0e-09 liegt unter dem Abstand zweier Zahlen um 1 (1.2e-07) und wird nie erreicht;
+    mit einer Schranke, die sich nach den Werten richtet, ändert sich die Ausgabe um bis zu 90 % (492 statt 5000, 2 von 4 Werten)
+ende.f:11: [Formel] exp(a) - 1 statt expm1(a) ist einmal von 1 um bis zu 0.14 % falsch (1.0013580322265625E-5 statt 1.0000049747542893E-5);
+    mit der besseren Formel ändert sich die Ausgabe um bis zu 0.14 % (1.000005E-5 statt 1.001358E-5, 1 von 3 Werten)
+ende.f:15: [Summe] S wird 1000-mal aufaddiert, ohne Ausgleich bis zu 0.00011 % daneben (7.437363147735596 statt 7.437355041503906);
+    mit Ausgleich ändert sich die Ausgabe um bis zu 0.0001 % (7.485471 statt 7.4854784, 1 von 3 Werten)
+ende.f:15: [Fäden] S sammelt über Fäden, und deren Reihenfolge steht nicht fest;
+    mit vier Fäden ändert sich die Ausgabe um bis zu 7.6e-05 % (7.4854727 statt 7.4854784, 1 von 3 Werten)</code></pre>
+<p>In order: the fixed threshold in line 8 is below the distance between two neighbouring numbers and is never reached, 492 steps would have been enough instead of 5000; the formula in line 11 is off by 0.14 percent; the sum in line 15 loses digits; and it comes out differently with four threads.</p>
+<p>A threshold also counts if the result stays the same but the loop runs longer than necessary. The message then says how many statements would have been enough.</p>
 <p>If only digits change that are not printed, or the last one, the finding is a “Hinweis” (note). It is “wahrscheinlich” (likely) if another mathematics library changes the output just as much, or if the exact value would be zero.</p>
 <p>Measured on finished programs:</p>
 <ul>
-  <li><b>MEANGEN</b>, turbomachinery design: 295 places, 9 lose something, 3 have an effect, 1 of them on printed numbers. 4 seconds.</li>
-  <li><b>STAGEN</b>, blade geometry in single precision: 203 places, 26 have an effect, 15 of them on printed numbers. The largest changes them by up to 0.28 percent. 46 seconds.</li>
-  <li><b>CEA2</b>, chemical equilibrium: 525 places, 133 lose something. After 100 runs in 233 seconds, 33 with an effect had been found, 12 of them on printed numbers, and 82 were still open.</li>
+  <li><b>MEANGEN</b>, turbomachinery design: 314 places, 9 stand out, 3 have an effect, 1 of them on printed numbers. 6 seconds.</li>
+  <li><b>STAGEN</b>, blade geometry in single precision: 211 places, 26 have an effect, 15 of them on printed numbers. The largest changes them by up to 0.28 percent. 50 seconds.</li>
+  <li><b>CEA2</b>, chemical equilibrium: 527 places, 132 stand out. After 100 runs in 202 seconds, 34 with an effect had been found, 13 of them on printed numbers, and 81 were still open.</li>
 </ul>
 <p>The result holds for the input of this run. If two errors of the same kind cancel exactly, both can go unnoticed. If the program writes files, they stay in memory while measuring. <code>-laeufe:</code> changes the number of runs, 100 by default. The browser version does not have measuring.</p>
 
