@@ -861,7 +861,7 @@ wasmImports.io = {};
  * The module path is given by config.wasm_path, if specified, otherwise it is loaded relative to the current script file.
  */
 async function wasmInstantiate(config, args) {
-    const wasmPath = config.wasm_path || runtime.getCurrentFile() + ".wasm";
+    const wasmPath = config.wasm_path || runtime.getCurrentFile().replace(/(\?.*)?$/, ".wasm$1");
     const file = await runtime.fetchData(wasmPath);
     const result = await WebAssembly.instantiate(file, wasmImports);
     return {
