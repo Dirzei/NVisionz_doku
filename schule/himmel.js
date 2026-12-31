@@ -1340,7 +1340,7 @@ wasmImports.jsbody = {
 			return conversion.extractJavaScriptNumber(conversion.unproxy(d));
 		}catch( e ) {
 			conversion.handleJSError(e);}}).call(...args),
-	'_JSObject.coerceToFacadeClass___Class_JSObject' : (...args) => (function(cls){
+	'_JSObject.coerceToFacadeClass__java_lang_Class_JSObject' : (...args) => (function(cls){
 		try{
 			return conversion.coerceToFacadeClass(this, cls);
 		}catch( e ) {
