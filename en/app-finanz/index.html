@@ -110,8 +110,14 @@ main.haupt{margin-left:264px}
 body.hilfe main.haupt{margin-left:0} /* WB20 2026-10-04: Hilfe ohne Leiste, die Doku-App hat den Baum */
 .pfad{display:flex;justify-content:space-between;align-items:center;max-width:1080px;margin:0 auto;padding:14px 20px 0;font-size:13px;color:var(--mu)}
 .pfad a{color:var(--ak);text-decoration:none}
+.pfad .fassung{margin:0 14px 0 auto;padding-left:14px;font-size:12px;text-align:right}
+.pfad .fassung.alt,.pfad .fassung a{color:var(--wa)}
+@media (max-width:600px){.pfad{flex-wrap:wrap} .pfad .fassung{order:3;flex-basis:100%;margin:4px 0 0;padding:0;text-align:left}}
+.pfad .fassung a{margin-left:8px;font-weight:600;text-decoration:underline}
 a.sprachwahl{border:1px solid var(--ak);border-radius:12px;padding:1px 10px}
 main.haupt .seite{padding-top:14px}
+/* volle Breite fuer Seiten mit einer Online-App (NEU 2026-12-31): class="seite breit"; Textseiten behalten ihr Lesemass */
+main.haupt .seite.breit,main.haupt:has(>.seite.breit)>.pfad{max-width:none}
 @media (max-width:900px){
   nav.leiste{position:static;width:auto;height:auto;border-right:none;border-bottom:1px solid var(--li);padding:12px 0}
   nav.leiste .gruppe, nav.leiste a.eintrag:not(.aktiv){display:none}
@@ -328,7 +334,9 @@ math[display="block"]{margin:10px 0}
 </div>
 </nav>
 <main class="haupt">
-<div class="pfad"><span><a href="../index.html">Overview</a> › app-finanz</span><a class="sprachwahl" href="../../de/app-finanz/index.html">Deutsch</a></div>
+<div class="pfad"><span><a href="../index.html">Overview</a> › app-finanz</span>
+<div class="fassung" data-version="2026-12-31 10:55" data-datei="../../version.txt" data-aktuell="up to date" data-neu="Newer version online, reload">Version 2026-12-31 10:55</div>
+<a class="sprachwahl" href="../../de/app-finanz/index.html">Deutsch</a></div>
 <div class="seite">
 
 <header class="titel">
@@ -342,7 +350,7 @@ math[display="block"]{margin:10px 0}
 <div class="zahlen">
   <div class="zahl"><b>9</b><span>calculation sheets</span></div>
   <div class="zahl"><b>4</b><span>independent ways to the value of an option</span></div>
-  <div class="zahl"><b>60</b><span>checks in 1 probe, 2 counter-tests; the calculations are checked in framework-finanz</span></div>
+  <div class="zahl"><b>60</b><span>checks in 1 probe, 3 counter-tests; the calculations are checked in framework-finanz</span></div>
 </div>
 
 <h2 id="zweck">What the application is for</h2>
@@ -362,6 +370,7 @@ calculate the same thing in several ways that know nothing of each other; agreem
 <tr><td>Risk of loss</td><td>Value at risk and expected shortfall, from the data and under an assumed distribution</td></tr>
 <tr><td>Volatility in bursts</td><td>GARCH: calm and turbulent periods taking turns</td></tr>
 <tr><td>Dependence</td><td>Gaussian and Clayton copulas with the same Kendall's tau</td></tr>
+<tr><td>Rate decisions</td><td>An event analysis of its own on the rate decisions of the European Central Bank: surprise at the three-month rate, reaction of the curve on the day and afterwards, a forecast from the surprise against the simplest forecasts following a fixed test plan (<a href="../finanz/modelle.html#zinsentscheide">method and result</a>)</td></tr>
 </table>
 
 <p>How to use it is described on the page <a href="bedienung.html">Usage</a>.</p>
@@ -373,13 +382,13 @@ the same for all calculation sheets and lives in <code>envisionz-framework-reche
 <a href="../diagramm/index.html">diagramm</a> draws the charts and tables.</p>
 
 <h2 id="stand">Status and limits</h2>
-<p>The application gives no investment advice. As market data it uses only the yield curves of the European Central Bank for
-euro area government bonds of the best credit rating: the last trading day of every month since September 2004 and the last
-year in full are bundled; newer days are fetched by the button <i>Fetch central bank yield curves</i>, but only if the network
+<p>The application gives no investment advice. As market data it uses only series of the European Central Bank: its key interest rates and the yield curves for
+euro area government bonds of the best credit rating. Of the curves, the last trading day of every month since September 2004, the last
+year in full and the trading days around every rate decision are bundled; newer days are fetched by the button <i>Fetch central bank yield curves</i>, but only if the network
 is switched on in the settings. Nothing is sent but the address of the series. The data are free with the source named; the
 curve is smoothed and is not the price of a single bond. All models rest on assumptions that hold only
-roughly in real markets, such as constant volatility in Black-Scholes. The study of price reactions to news has not been
-built yet.</p>
+roughly in real markets, such as constant volatility in Black-Scholes. The app sees the rate decisions only in daily curves; what happens
+within a day, and price reactions of individual securities, it does not study.</p>
 
 </div>
 </main>
@@ -556,6 +565,32 @@ built yet.</p>
     if (!liste.length) { aus.textContent = feld.getAttribute('data-leer'); }
   }
   feld.addEventListener('input', function () { lade(suche); });
+})();
+(function () {
+  // NEU 2026-12-31 (Eignerwunsch, Versionsnummer): fragt version.txt am Zwischenspeicher vorbei ab und sagt
+  // oben auf der Seite, ob sie die Fassung zeigt, die online steht. Ohne Netz bleibt nur die Nummer.
+  var f = document.querySelector('.pfad .fassung');
+  if (!f || !window.fetch || location.protocol === 'file:') { return; }
+  fetch(f.getAttribute('data-datei') + '?' + Date.now(), { cache: 'no-store' }).then(function (a) {
+    return a.ok ? a.text() : '';
+  }).then(function (t) {
+    t = t.trim();
+    if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}$/.test(t)) { return; }
+    if (t <= f.getAttribute('data-version')) {
+      f.textContent += ' · ' + f.getAttribute('data-aktuell');
+      return;
+    }
+    var a = document.createElement('a');
+    a.href = '#';
+    a.textContent = f.getAttribute('data-neu') + ' (' + t + ')';
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      var neu = function () { location.reload(); };
+      fetch(location.href, { cache: 'reload' }).then(neu, neu);
+    });
+    f.classList.add('alt');
+    f.appendChild(a);
+  }).catch(function () { });
 })();
 (function () {
   // NEU 2026-11-12 (Eignerwunsch): die Leiste sprang nach jedem Klick auf
